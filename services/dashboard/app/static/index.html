@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Release-Trace · Release console</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="masthead">
+        <div class="brand">
+          <span class="brand__mark" aria-hidden="true">RT</span>
+          <div>
+            <h1 class="brand__title">Release-Trace</h1>
+            <p class="brand__subtitle">Release evidence, traced from commit to PDF.</p>
+          </div>
+        </div>
+        <p class="health-pill" id="health-pill" data-state="checking" role="status" aria-live="polite">
+          <span class="health-pill__dot" aria-hidden="true"></span>
+          <span id="health-pill-label">Checking system health…</span>
+        </p>
+      </header>
+
+      <main>
+        <section class="panel" aria-labelledby="pipeline-heading">
+          <div class="panel__head">
+            <h2 class="panel__title" id="pipeline-heading">Pipeline</h2>
+            <p class="panel__meta">Thin slice · Git push to evidence</p>
+          </div>
+          <ol class="pipeline">
+            <li class="pipeline__stage">
+              <span class="pipeline__index">01</span>
+              <span class="pipeline__name">Git Push</span>
+            </li>
+            <li class="pipeline__stage">
+              <span class="pipeline__index">02</span>
+              <span class="pipeline__name">Webhook</span>
+            </li>
+            <li class="pipeline__stage">
+              <span class="pipeline__index">03</span>
+              <span class="pipeline__name">RabbitMQ</span>
+            </li>
+            <li class="pipeline__stage">
+              <span class="pipeline__index">04</span>
+              <span class="pipeline__name">Worker</span>
+            </li>
+            <li class="pipeline__stage">
+              <span class="pipeline__index">05</span>
+              <span class="pipeline__name">Evidence &amp; PDF</span>
+            </li>
+          </ol>
+        </section>
+
+        <section class="panel" aria-labelledby="health-heading">
+          <div class="panel__head">
+            <h2 class="panel__title" id="health-heading">Service Health</h2>
+            <p class="panel__meta">
+              Polling every 10s · last checked
+              <span class="panel__value" id="checked-at">—</span>
+            </p>
+          </div>
+          <ul class="service-list" id="service-list">
+            <noscript>
+              <li class="service service--note">Enable JavaScript to see live service health.</li>
+            </noscript>
+          </ul>
+        </section>
+
+        <section class="panel" aria-labelledby="ledger-heading">
+          <div class="panel__head">
+            <h2 class="panel__title" id="ledger-heading">Release Evidence Ledger</h2>
+            <p class="panel__meta">One immutable row per release</p>
+          </div>
+          <div class="table-wrap">
+            <table class="ledger">
+              <thead>
+                <tr>
+                  <th scope="col">Release ID</th>
+                  <th scope="col">Repository</th>
+                  <th scope="col">Commit SHA</th>
+                  <th scope="col">Branch</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Evidence PDF</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="ledger__empty">
+                  <td colspan="6">
+                    <p class="ledger__empty-title">No releases ingested yet.</p>
+                    <p class="ledger__empty-note">Webhook &amp; worker pipeline wires in Days 2-3.</p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer class="colophon">
+        <span>Release-Trace · Day 1 skeleton</span>
+        <span class="colophon__mono">v0.1.0</span>
+      </footer>
+    </div>
+
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>
