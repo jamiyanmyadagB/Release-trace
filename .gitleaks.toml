@@ -1,0 +1,16 @@
+# Gitleaks configuration for Release-Trace.
+# Extends the upstream rule set (so every default detector stays active) and only
+# allowlists the documented, non-secret placeholders that ship in this repository.
+
+title = "Release-Trace gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Sample environment values and documented local-development defaults"
+paths = ['''^\.env\.example$''']
+regexes = [
+  # `docker-compose.yml` fallbacks such as `${POSTGRES_PASSWORD:-devpassword}`.
+  '''\$\{[A-Z0-9_]+:-devpassword\}''',
+]
