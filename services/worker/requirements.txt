@@ -1,0 +1,4 @@
+# Release-Trace worker — Day 1 has no third-party runtime dependencies.
+# Day 3 adds the broker client and database driver here:
+#   pika==1.3.2
+#   psycopg[binary]==3.2.3
