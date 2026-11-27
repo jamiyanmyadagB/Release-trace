@@ -9,7 +9,7 @@ Release-Trace is a development project for collecting verifiable evidence about 
 3. Start local dependencies with `./scripts/start-dev.ps1` (PostgreSQL, RabbitMQ, RustFS only).
 4. In a terminal, run `mvn -f backend/pom.xml spring-boot:run`.
 5. In a second terminal, run `cd frontend; npm.cmd install; npm.cmd run dev`.
-6. Open <http://localhost:5173>; check the API at <http://localhost:8080/actuator/health>. Stop dependencies with `./scripts/stop-dev.ps1`.
+6. Open <http://localhost:5173>; check the API at <http://localhost:8080/actuator/health> and Swagger UI at <http://localhost:8080/swagger-ui.html>. Stop dependencies with `./scripts/stop-dev.ps1`.
 
 The VS Code task **Start ALL** launches dependencies and the API, worker, and frontend in separate terminals. For a PowerShell policy that blocks `npm.ps1`, use `npm.cmd` as shown above. Do not store real credentials in `.env.example` or commit `.env`.
 
@@ -33,4 +33,4 @@ The VS Code task **Start ALL** launches dependencies and the API, worker, and fr
 
 ## Current implementation status
 
-The current feature branch contains the D0 foundation and D1 identity/authentication implementation. The D1 backend suite passed on Java 21 (5 tests; 0 failures, errors, or skips). D2 release-core work, webhooks/evidence, document/email delivery, and full frontend screens remain pending.
+The local feature branch contains the D0 foundation, D1 identity/authentication, and D2 release-core implementation. D2 adds authenticated, tenant-scoped release creation, listing, and lookup, with idempotent inserts keyed by organization, provider, repository, commit SHA, and pipeline ID. Release IDs use `RLX-` plus 12 Crockford Base32 characters generated with `SecureRandom`. The backend suite passed locally with 9 tests and 0 failures, errors, or skips. Webhook verification, evidence attachments, document/email delivery, and full frontend screens remain pending.
