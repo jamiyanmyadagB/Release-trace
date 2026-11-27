@@ -1,14 +1,21 @@
-# Local environment — never commit real values
+# Local secrets and environment
 .env
 .env.*
 !.env.example
 
-# Python
-__pycache__/
-*.pyc
+# Java / Maven
+backend/target/
+*.class
+*.log
 
-# macOS
-.DS_Store
-
-# Node
+# Node / Vite
 node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# IDE / OS
+.idea/
+.vscode/*.local.json
+.DS_Store
+Thumbs.db
