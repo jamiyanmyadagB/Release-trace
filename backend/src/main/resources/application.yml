@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: optional:file:./.env[.properties]
   application:
     name: release-trace
   datasource:
@@ -37,6 +39,16 @@ management:
     health:
       probes:
         enabled: true
+
+release-trace:
+  jwt:
+    secret: ${JWT_SIGNING_SECRET}
+    access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:15}
+    refresh-token-days: ${JWT_REFRESH_TOKEN_DAYS:7}
+  cors:
+    allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
+  auth:
+    cookie-secure: ${REFRESH_COOKIE_SECURE:false}
 
 logging:
   level:
