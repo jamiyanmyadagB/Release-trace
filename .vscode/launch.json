@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Debug Release-Trace API",
+      "request": "launch",
+      "mainClass": "com.releasetrace.ReleaseTraceApplication",
+      "projectName": "release-trace"
+    },
+    {
+      "type": "java",
+      "name": "Debug Release-Trace Worker",
+      "request": "launch",
+      "mainClass": "com.releasetrace.worker.WorkerApplication",
+      "projectName": "release-trace"
+    }
+  ]
+}
