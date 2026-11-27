@@ -1,21 +1,6 @@
-name: release-trace
+name: release-trace-local
 
 services:
-  rabbitmq:
-    image: rabbitmq:3.13-management-alpine
-    environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-releasetrace}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-devpassword}
-    ports:
-      - "${RABBITMQ_PORT:-5672}:5672"
-      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 20s
-
   postgres:
     image: postgres:16-alpine
     environment:
@@ -33,57 +18,39 @@ services:
       retries: 12
       start_period: 10s
 
-  webhook-receiver:
-    build:
-      context: ./services/webhook-receiver
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
     environment:
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
-      RABBITMQ_USER: ${RABBITMQ_USER:-releasetrace}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-devpassword}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-releasetrace}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-devpassword}
     ports:
-      - "${WEBHOOK_RECEIVER_PORT:-8000}:8000"
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
 
-  worker:
-    build:
-      context: ./services/worker
+  minio:
+    image: minio/minio:RELEASE.2025-02-07T23-21-09Z
+    command: server /data --console-address ":9001"
     environment:
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
-      RABBITMQ_USER: ${RABBITMQ_USER:-releasetrace}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-devpassword}
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_USER: ${POSTGRES_USER:-releasetrace}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpassword}
-      POSTGRES_DB: ${POSTGRES_DB:-releasetrace}
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
-
-  dashboard:
-    build:
-      context: ./services/dashboard
-    environment:
-      WEBHOOK_RECEIVER_URL: http://webhook-receiver:8000
-      PROBE_TIMEOUT_SECONDS: ${PROBE_TIMEOUT_SECONDS:-2.5}
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: ${POSTGRES_DB:-releasetrace}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-releasetrace}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-devpassword}
     ports:
-      - "${DASHBOARD_PORT:-3000}:8000"
-    depends_on:
-      webhook-receiver:
-        condition: service_started
-      postgres:
-        condition: service_healthy
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
 
 volumes:
   postgres-data:
+  minio-data:
