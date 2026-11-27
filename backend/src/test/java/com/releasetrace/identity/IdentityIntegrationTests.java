@@ -99,9 +99,77 @@ class IdentityIntegrationTests {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void releaseIngestionIsIdempotentAndTenantScoped() throws Exception {
+        String alphaToken = json(register("Release Alpha", "Alpha Admin", "release-admin@alpha.test"))
+                .path("accessToken").asText();
+        String payload = objectMapper.createObjectNode()
+                .put("provider", "GitHub-Actions")
+                .put("repository", "Northstar/api")
+                .put("commitSha", "a".repeat(40))
+                .put("pipelineId", "run-4812")
+                .toString();
+
+        MvcResult first = mockMvc.perform(post("/api/v1/releases")
+                        .header("Authorization", "Bearer " + alphaToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.provider").value("github-actions"))
+                .andReturn();
+        String releaseId = json(first).path("releaseId").asText();
+        org.junit.jupiter.api.Assertions.assertTrue(releaseId.matches("RLX-[0-9A-HJKMNP-TV-Z]{12}"));
+
+        mockMvc.perform(post("/api/v1/releases")
+                        .header("Authorization", "Bearer " + alphaToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.releaseId").value(releaseId));
+
+        mockMvc.perform(get("/api/v1/releases/{releaseId}", releaseId)
+                        .header("Authorization", "Bearer " + alphaToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.repository").value("Northstar/api"));
+
+        String betaToken = json(register("Release Beta", "Beta Admin", "release-admin@beta.test"))
+                .path("accessToken").asText();
+        mockMvc.perform(get("/api/v1/releases").header("Authorization", "Bearer " + betaToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/api/v1/releases/{releaseId}", releaseId)
+                        .header("Authorization", "Bearer " + betaToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/releases")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void releaseInputRequiresAFullCommitHash() throws Exception {
+        String token = json(register("Validation Org", "Validation Admin", "release-validation@test.test"))
+                .path("accessToken").asText();
+        String payload = objectMapper.createObjectNode()
+                .put("provider", "github-actions")
+                .put("repository", "northstar/api")
+                .put("commitSha", "deadbeef")
+                .put("pipelineId", "run-4813")
+                .toString();
+
+        mockMvc.perform(post("/api/v1/releases")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void openApiDescriptionAndSwaggerUiArePublic() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/v1/releases'].post").exists())
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"));
+        mockMvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+    }
+
     private MvcResult register(String organization, String fullName, String email) throws Exception {
         String payload = objectMapper.createObjectNode()
-                .put("organizationName", organization)
+        .put("organizationName", organization)
                 .put("fullName", fullName)
                 .put("email", email)
                 .put("password", "correct-horse-battery-staple")
