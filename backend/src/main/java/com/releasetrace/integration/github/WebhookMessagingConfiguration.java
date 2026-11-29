@@ -36,6 +36,6 @@ public class WebhookMessagingConfiguration {
     Binding githubWebhookBinding(@Qualifier("evidenceCollectionQueue") Queue evidenceCollectionQueue,
                                  TopicExchange releaseTraceEventsExchange) {
         return BindingBuilder.bind(evidenceCollectionQueue)
-                .to(releaseTraceEventsExchange).with("webhook.github.#");
+                .to(releaseTraceEventsExchange).with("webhook.#");
     }
 }

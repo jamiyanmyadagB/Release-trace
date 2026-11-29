@@ -1,0 +1,23 @@
+{
+  "object_kind": "merge_request",
+  "event_type": "merge_request",
+  "user": { "username": "dev-user" },
+  "project": {
+    "id": 2391,
+    "path_with_namespace": "northstar/api",
+    "web_url": "https://gitlab.example.test/northstar/api"
+  },
+  "object_attributes": {
+    "id": 481,
+    "iid": 27,
+    "title": "Validate release input",
+    "state": "opened",
+    "action": "open",
+    "source_branch": "feature/validation",
+    "target_branch": "main",
+    "last_commit": {
+      "id": "b2c3d4e5f6789012345678901234567890abcde1"
+    },
+    "url": "https://gitlab.example.test/northstar/api/-/merge_requests/27"
+  }
+}

@@ -84,7 +84,7 @@ public class FoundationSecurityConfiguration {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout",
-                                "/api/v1/webhooks/github").permitAll()
+                                "/api/v1/webhooks/github", "/api/v1/webhooks/gitlab").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new PublicRateLimitFilter(), JwtAuthenticationFilter.class)
