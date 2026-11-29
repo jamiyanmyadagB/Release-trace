@@ -34,6 +34,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest(properties = {
         "release-trace.jwt.secret=ZGV2LW9ubHktY2hhbmdlLW1lLWZvci1yZWFsLXVzZS1jcmVkZW50aWFsLTIwMjY=",
         "release-trace.webhook.github-secret=local-test-webhook-secret",
+        "release-trace.webhook.gitlab-token=local-test-gitlab-token",
         "spring.rabbitmq.dynamic=false"
 })
 @AutoConfigureMockMvc
@@ -101,12 +102,58 @@ class GitHubWebhookIntegrationTests {
         verifyNoInteractions(rabbitTemplate);
     }
 
+    @Test
+    void gitlabPipelineHookIsTokenVerifiedDeduplicatedAndPublished() throws Exception {
+        String deliveryId = "gitlab-delivery-101";
+        byte[] body = ("{\"object_kind\":\"pipeline\",\"project\":{\"path_with_namespace\":\"northstar/api\"},"
+                + "\"object_attributes\":{\"id\":42,\"status\":\"success\",\"ref\":\"main\",\"sha\":\""
+                + "0123456789abcdef0123456789abcdef01234567\"}}")
+                .getBytes(StandardCharsets.UTF_8);
+
+        sendGitlab(deliveryId, "Pipeline Hook", body, "local-test-gitlab-token")
+                .andExpect(status().isAccepted());
+        sendGitlab(deliveryId, "Pipeline Hook", body, "local-test-gitlab-token")
+                .andExpect(status().isAccepted());
+
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM webhook_events WHERE provider = 'gitlab' AND delivery_id = ?",
+                Integer.class, deliveryId));
+        org.mockito.ArgumentCaptor<Message> message = org.mockito.ArgumentCaptor.forClass(Message.class);
+        verify(rabbitTemplate, times(1)).send(eq("releasetrace.events"),
+                eq("webhook.gitlab.pipeline"), message.capture());
+        assertArrayEquals(body, message.getValue().getBody());
+    }
+
+    @Test
+    void gitlabInvalidTokenIsRejectedBeforePersistenceOrPublish() throws Exception {
+        String deliveryId = "gitlab-delivery-invalid-token";
+        byte[] body = "{\"object_kind\":\"push\"}".getBytes(StandardCharsets.UTF_8);
+
+        sendGitlab(deliveryId, "Push Hook", body, "wrong-token")
+                .andExpect(status().isUnauthorized());
+
+        assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM webhook_events WHERE provider = 'gitlab' AND delivery_id = ?",
+                Integer.class, deliveryId));
+        verifyNoInteractions(rabbitTemplate);
+    }
+
     private org.springframework.test.web.servlet.ResultActions send(
             String deliveryId, String eventType, byte[] body, String signature) throws Exception {
         return mockMvc.perform(post("/api/v1/webhooks/github")
                 .header("X-Hub-Signature-256", signature)
                 .header("X-GitHub-Delivery", deliveryId)
                 .header("X-GitHub-Event", eventType)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions sendGitlab(
+            String deliveryId, String eventType, byte[] body, String token) throws Exception {
+        return mockMvc.perform(post("/api/v1/webhooks/gitlab")
+                .header("X-Gitlab-Token", token)
+                .header("X-Gitlab-Event-UUID", deliveryId)
+                .header("X-Gitlab-Event", eventType)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
     }
