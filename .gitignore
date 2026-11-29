@@ -19,3 +19,7 @@ frontend/.vite/
 .vscode/*.local.json
 .DS_Store
 Thumbs.db
+
+# Local workspace artifacts
+/.manus/
+/release-trace-dev.zip

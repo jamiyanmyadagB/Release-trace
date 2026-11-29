@@ -1,8 +1,8 @@
-# Release-Trace architecture (D5 implementation)
+# Release-Trace architecture (D6 hardening)
 
 ```mermaid
 flowchart LR
-  Browser[React 18 + Vite\nlocalhost:5173] -->|Vite proxy /api and /actuator| API[Spring Boot API\nlocalhost:8080]
+  Browser[React 18 + Vite\nlocalhost:5173] -->|Vite proxy /api and /actuator| API[Spring Boot API\nSERVER_PORT, default 8080]
   CI[Authorized CI/CD caller] -->|POST /api/v1/releases with bearer JWT| API
   GitHub[GitHub webhook] -->|signed raw POST /api/v1/webhooks/github| API
   GitLab[GitLab webhook] -->|token-verified push, merge_request, pipeline| API
@@ -22,4 +22,4 @@ The GitHub webhook endpoint verifies `X-Hub-Signature-256` against the unmodifie
 
 The worker currently validates queued JSON and marks webhook receipts processed. It does not map a GitHub or GitLab repository to a tenant or translate provider webhooks into release records; doing so without an explicit integration mapping would invent ownership or evidence. Authenticated CI evidence routes append pipeline status, secure JUnit summary/report checksum, and artifact-manifest metadata only to a release that belongs to the caller's tenant and matches its provider, pipeline ID, and commit SHA. Artifact binaries are not uploaded by these routes. The evidence service stores JSONB payloads, SHA-256 of the exact UTF-8 JSON input, source identifiers, and incrementing versions. Identical content for the same evidence key reuses its version, changed content appends a new row, and a database trigger rejects updates/deletes.
 
-D0–D4 are locally merged into `main` and were verified in WSL, including the RabbitMQ restart and malformed-message/DLQ acceptance checks. D5 is implemented on `feature/d5-ci-gitlab`; WSL Maven verification passed with 33 tests and no skips, and local GitLab push, merge-request, and pipeline webhook receipts were confirmed processed, including duplicate-delivery deduplication. D5 remains at its local feature-branch checkpoint pending review and merge approval. Document/email delivery and full frontend screens remain future work. No webhook receipt by itself means a build or deployment passed.
+D0–D5 are locally merged into `main`; nothing has been pushed. D5 WSL Maven verification passed with 33 tests and no skips, and local GitLab push, merge-request, and pipeline webhook receipts were confirmed processed, including duplicate-delivery deduplication. D6 hardening is in progress on `feature/d6-hardening`. The current React screen is a foundation placeholder. Stakeholder document/email delivery, full frontend screens, and provider webhook-to-release normalization are not implemented. No webhook receipt by itself means a build or deployment passed.
