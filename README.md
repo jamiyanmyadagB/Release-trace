@@ -5,12 +5,10 @@ Release-Trace is a development project for collecting verifiable evidence about 
 ## Quickstart (Windows + VS Code)
 
 1. Install **Java 21**, **Node.js 20+**, Maven 3.9+, and Docker Desktop; start Docker Desktop and open this folder in VS Code.
-2. In PowerShell, run `Copy-Item .env.example .env`, then `./scripts/setup-check.ps1`.
-3. Start local dependencies with `./scripts/start-dev.ps1` (PostgreSQL, RabbitMQ, RustFS only).
-4. In a terminal, run `mvn -Dstart-class=com.releasetrace.ReleaseTraceApplication -f backend/pom.xml spring-boot:run`.
-5. To run the asynchronous worker, use another terminal and run `mvn -Dstart-class=com.releasetrace.worker.WorkerApplication -f backend/pom.xml spring-boot:run`.
-6. In another terminal, run `cd frontend; npm.cmd install; npm.cmd run dev`.
-7. Open <http://localhost:5173>; check the API at <http://localhost:8080/actuator/health> and Swagger UI at <http://localhost:8080/swagger-ui.html>. If Jenkins uses port 8080, set `SERVER_PORT=8081` in your ignored `.env` and use port 8081 for the API URLs. Stop dependencies with `./scripts/stop-dev.ps1`.
+2. In PowerShell, run `Copy-Item .env.example .env`. If Jenkins owns port 8080, set `SERVER_PORT=8081` in `.env`; then run `./scripts/setup-check.ps1`.
+3. Start local dependencies with `./scripts/start-dev.ps1` (PostgreSQL, RabbitMQ, and RustFS only).
+4. In one terminal, start the API with `mvn -Dstart-class=com.releasetrace.ReleaseTraceApplication -f backend/pom.xml spring-boot:run`; in a second, start the worker with `mvn -Dstart-class=com.releasetrace.worker.WorkerApplication -f backend/pom.xml spring-boot:run`.
+5. In another terminal, run `cd frontend; npm.cmd ci; npm.cmd run dev`. Open <http://localhost:5173>; check API health and Swagger UI at `http://localhost:<SERVER_PORT>/actuator/health` and `http://localhost:<SERVER_PORT>/swagger-ui.html` (default port: 8080). Vite's `/api` and `/actuator` proxies follow `SERVER_PORT` from the root `.env`. Stop app terminals with Ctrl+C, then run `./scripts/stop-dev.ps1` to stop dependencies.
 
 The VS Code task **Start ALL** launches dependencies and the API, worker, and frontend in separate terminals. For a PowerShell policy that blocks `npm.ps1`, use `npm.cmd` as shown above. Do not store real credentials in `.env.example` or commit `.env`.
 
@@ -43,6 +41,15 @@ Webhook receipt alone is never evidence that a build or deployment passed. The w
 - `.vscode/` — recommended extensions, tasks, settings, and Java debug launches.
 - `.github/workflows/` — pull-request CI checks.
 
+## Project documents
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Your setup checklist](docs/YOUR_TURN.md)
+- [Five-minute demo](docs/DEMO.md)
+- [Project coverage map](docs/SYLLABUS_MAPPING.md) (provisional; no official course syllabus was supplied)
+- [D6 risk register](docs/D6_RISK_REGISTER.md)
+- [D6 final report](docs/FINAL_REPORT.md)
+
 ## Troubleshooting
 
 - **Java version wrong:** run `java --version`; select JDK 21 in `JAVA_HOME` and `PATH`.
@@ -53,4 +60,4 @@ Webhook receipt alone is never evidence that a build or deployment passed. The w
 
 ## Current implementation status
 
-The locally merged D0–D4 work includes the foundation, identity, tenant-scoped releases, signed GitHub intake, durable worker/retry/DLQ, and append-only evidence. D5 CI evidence and the reduced GitLab adapter are implemented on `feature/d5-ci-gitlab`; WSL Maven verification passed (33 tests, no skips), and a local RabbitMQ runtime check confirmed processing and duplicate-delivery deduplication for GitLab push, merge-request, and pipeline events. D5 remains on its feature branch pending final review and local merge approval. Document/email delivery and full frontend screens remain pending.
+The D0–D5 work is locally merged into `main`; nothing has been pushed. D5 WSL Maven verification passed (33 tests, no skips), and a local RabbitMQ runtime check confirmed processing and duplicate-delivery deduplication for GitLab push, merge-request, and pipeline events. D6 hardening is in progress on `feature/d6-hardening`. The frontend is still a foundation placeholder. Stakeholder documents/email delivery and webhook-to-release normalization are not implemented; the worker currently validates queued JSON and marks receipts processed. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/YOUR_TURN.md`](docs/YOUR_TURN.md), and [`docs/DEMO.md`](docs/DEMO.md).
