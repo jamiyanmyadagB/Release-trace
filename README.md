@@ -7,11 +7,21 @@ Release-Trace is a development project for collecting verifiable evidence about 
 1. Install **Java 21**, **Node.js 20+**, Maven 3.9+, and Docker Desktop; start Docker Desktop and open this folder in VS Code.
 2. In PowerShell, run `Copy-Item .env.example .env`, then `./scripts/setup-check.ps1`.
 3. Start local dependencies with `./scripts/start-dev.ps1` (PostgreSQL, RabbitMQ, RustFS only).
-4. In a terminal, run `mvn -f backend/pom.xml spring-boot:run`.
-5. In a second terminal, run `cd frontend; npm.cmd install; npm.cmd run dev`.
-6. Open <http://localhost:5173>; check the API at <http://localhost:8080/actuator/health> and Swagger UI at <http://localhost:8080/swagger-ui.html>. Stop dependencies with `./scripts/stop-dev.ps1`.
+4. In a terminal, run `mvn -Dstart-class=com.releasetrace.ReleaseTraceApplication -f backend/pom.xml spring-boot:run`.
+5. To run the asynchronous worker, use another terminal and run `mvn -Dstart-class=com.releasetrace.worker.WorkerApplication -f backend/pom.xml spring-boot:run`.
+6. In another terminal, run `cd frontend; npm.cmd install; npm.cmd run dev`.
+7. Open <http://localhost:5173>; check the API at <http://localhost:8080/actuator/health> and Swagger UI at <http://localhost:8080/swagger-ui.html>. If Jenkins uses port 8080, set `SERVER_PORT=8081` in your ignored `.env` and use port 8081 for the API URLs. Stop dependencies with `./scripts/stop-dev.ps1`.
 
 The VS Code task **Start ALL** launches dependencies and the API, worker, and frontend in separate terminals. For a PowerShell policy that blocks `npm.ps1`, use `npm.cmd` as shown above. Do not store real credentials in `.env.example` or commit `.env`.
+
+## Test a GitHub webhook locally
+
+1. Set a private `GITHUB_WEBHOOK_SECRET` in your ignored `.env` file, and use the exact same value when configuring a webhook in GitHub. Do not commit either value.
+2. Start the local stack and API, then expose its port with `ngrok http 8080` (or `ngrok http 8081` if `SERVER_PORT=8081` in `.env`).
+3. In the GitHub repository, open **Settings → Webhooks → Add webhook**. Set the Payload URL to `https://<your-ngrok-host>/api/v1/webhooks/github`, choose `application/json`, enter the shared secret, and select the events to deliver.
+4. GitHub signs the unmodified request body with `X-Hub-Signature-256` and identifies each delivery with `X-GitHub-Delivery`. Release-Trace returns HTTP 202 for a verified new delivery; duplicate delivery IDs are not queued again. Keep the tunnel URL private and stop the tunnel when testing is complete.
+
+The webhook endpoint currently accepts and queues raw GitHub payloads. Provider-specific normalization into CI evidence is a later phase; do not interpret receipt as evidence that a build or deployment passed.
 
 ## Project map
 
@@ -33,4 +43,4 @@ The VS Code task **Start ALL** launches dependencies and the API, worker, and fr
 
 ## Current implementation status
 
-The local feature branch contains the D0 foundation, D1 identity/authentication, and D2 release-core implementation. D2 adds authenticated, tenant-scoped release creation, listing, and lookup, with idempotent inserts keyed by organization, provider, repository, commit SHA, and pipeline ID. Release IDs use `RLX-` plus 12 Crockford Base32 characters generated with `SecureRandom`. The backend suite passed locally with 9 tests and 0 failures, errors, or skips. Webhook verification, evidence attachments, document/email delivery, and full frontend screens remain pending.
+The locally merged D0 foundation, D1 identity/authentication, and D2 release-core work are complete. The current `feature/d3-webhook` branch contains D3 webhook intake and D4 worker/evidence changes; those changes are awaiting user-run Maven and RabbitMQ checks and must not be treated as verified yet. Document/email delivery, CI-provider evidence normalization, and full frontend screens remain pending.
