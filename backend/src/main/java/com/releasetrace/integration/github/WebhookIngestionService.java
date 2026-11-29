@@ -25,9 +25,20 @@ public class WebhookIngestionService {
 
     @Transactional
     public boolean accept(String deliveryId, String eventType, byte[] rawPayload) {
+        return accept("github", deliveryId, eventType, rawPayload);
+    }
+
+    @Transactional
+    public boolean accept(String provider, String deliveryId, String eventType, byte[] rawPayload) {
+        if (provider == null || !provider.matches("[a-z0-9-]{1,32}")
+                || deliveryId == null || deliveryId.isBlank() || deliveryId.length() > 128
+                || eventType == null || !eventType.matches("[A-Za-z0-9_.-]{1,64}")
+                || rawPayload == null || rawPayload.length == 0) {
+            throw new IllegalArgumentException("Webhook event identity and payload are invalid");
+        }
         UUID eventId = UUID.nameUUIDFromBytes(
-                ("github:" + deliveryId).getBytes(StandardCharsets.UTF_8));
-        boolean inserted = eventRepository.insertIfAbsent(eventId, "github", deliveryId, eventType, rawPayload);
+                (provider + ":" + deliveryId).getBytes(StandardCharsets.UTF_8));
+        boolean inserted = eventRepository.insertIfAbsent(eventId, provider, deliveryId, eventType, rawPayload);
         if (!inserted) {
             return false;
         }
@@ -36,12 +47,15 @@ public class WebhookIngestionService {
         properties.setContentType("application/json");
         properties.setDeliveryMode(MessageDeliveryMode.PERSISTENT);
         properties.setMessageId(eventId.toString());
-        properties.setHeader("provider", "github");
+        properties.setHeader("provider", provider);
         properties.setHeader("deliveryId", deliveryId);
         properties.setHeader("eventType", eventType);
         Message message = new Message(rawPayload.clone(), properties);
         try {
-            rabbitTemplate.send(EXCHANGE, ROUTING_KEY_PREFIX + eventType, message);
+            String routingKey = "github".equals(provider)
+                    ? ROUTING_KEY_PREFIX + eventType
+                    : "webhook." + provider + "." + eventType;
+            rabbitTemplate.send(EXCHANGE, routingKey, message);
             eventRepository.markQueued(eventId);
             return true;
         } catch (AmqpException exception) {
