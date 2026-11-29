@@ -1,6 +1,6 @@
 # D6 final review report
 
-**Checkpoint status: NOT READY TO CLAIM PASS.** D6 changes are on `feature/d6-hardening`, based on `b1d2dfb`; the initial Conventional Commit is confirmed as `8f47341`. The supplied WSL output confirms `git diff --check` exit 0, backend Maven verification exit 0, and frontend checks exit 0 in a fresh Linux-filesystem copy. The Windows PowerShell setup-check completes with `Setup check complete.` and all listed checks `[OK]`, including Java 21 and API port 8081. User-provided WSL runtime evidence confirms API and worker startup and HTTP 200 readiness/liveness responses. The three Compose dependencies were stopped without removing volumes. Gitleaks remains unavailable. The PowerShell archive was not portable: WSL extraction produced filenames containing literal backslashes instead of the required directory tree. A portable final archive and fresh-zip test remain outstanding.
+**Checkpoint status: NOT READY TO CLAIM PASS.** D6 changes are on `feature/d6-hardening`, based on `b1d2dfb`; the initial Conventional Commit is `8f47341`, followed by local report commits. A WSL/Python portable ZIP from commit `fbaca00` passed archive entry/layout checks and fresh-ext4 Maven, frontend, and API/worker smoke checks. The Windows PowerShell setup-check completed with all listed checks `[OK]`, including Java 21 and API port 8081. Gitleaks remains unavailable. This report update must be committed, then the ZIP regenerated from that final commit and its contents rechecked.
 
 ## Phase history and observed scope
 
@@ -26,8 +26,8 @@ The current backend supports tenant-scoped releases, authenticated CI evidence s
 | D5 local GitLab runtime/deduplication | **PASS** | User-provided PostgreSQL output showed push, merge-request, and pipeline receipts `PROCESSED`; repeat pipeline delivery deduplicated. |
 | D6 file-content review | **PASS** | Edited source and documentation files were read back successfully. This is a static content check only. |
 | D6 branch/status and `git diff --check` | **PASS** | WSL output showed `feature/d6-hardening`, the expected modified/untracked D6 files, and `DIFF_EXIT=0`. No `.env` appeared in the shown status output. |
-| D6 backend Maven `verify` | **PASS** | User-provided WSL result from a fresh ext4 verification copy: exit 0. The pasted summary did not include the test count. |
-| D6 frontend `npm ci` and `npm run check` | **PASS** | User-provided WSL result from the same fresh ext4 verification copy: exit 0; Vite build completed. |
+| D6 backend Maven `verify` | **PASS** | Fresh ZIP extraction on ext4: 33 tests, 0 failures, 0 errors, 0 skipped; Maven `BUILD SUCCESS`. |
+| D6 frontend `npm ci` and `npm run check` | **PASS WITH ADVISORY** | Fresh ZIP extraction: `npm ci` and lint/typecheck/build completed; Vite build succeeded. npm reported 2 vulnerabilities (1 moderate, 1 high); no forced fix was applied. |
 | D6 setup-check port behavior | **PASS** | Windows PowerShell output with `.env` set to `SERVER_PORT=8081` showed API port 8081 available. Node/npm, Docker Engine, `.env`, and all listed dependency ports also showed `[OK]`. |
 | D6 active Java prerequisite | **PASS** | PowerShell output showed Temurin `openjdk 21.0.13.1`, with `C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot\bin\java.exe` first in `where.exe java`. Java 17 remains installed behind it. |
 | D6 Java version parser compatibility | **PASS** | The pre-fix check falsely marked `openjdk 21...` missing. After the parser was fixed to recognize `openjdk` and `java` prefixes, the rerun reported `[OK] Java 21`. |
@@ -36,10 +36,10 @@ The current backend supports tenant-scoped releases, authenticated CI evidence s
 | D6 API process startup | **PASS** | After sourcing the ext4 runtime copy's `.env`, user-provided log reported `Started ReleaseTraceApplication` and `process running`. |
 | D6 API readiness/liveness | **PASS** | User-provided WSL `curl -i` results for both `/actuator/health/readiness` and `/actuator/health/liveness` were HTTP 200 with `{"status":"UP"}`. |
 | D6 worker runtime startup | **PASS** | User-provided log reports a RabbitMQ connection and `Started WorkerApplication` with the process running. |
-| D6 dependency cleanup | **PASS** | User-provided `docker compose stop` stopped PostgreSQL, RabbitMQ, and RustFS. `docker compose ps` showed no containers; volumes were not removed. |
-| D6 API/worker process cleanup | **PASS** | User sent `kill -TERM 45728`; a subsequent process check reported `No API/worker Maven process found`. Compose dependencies are also stopped without deleting volumes. |
-| Final `release-trace-dev.zip` | **FAIL — POWERSHELL ARCHIVE NOT PORTABLE** | WSL Python extraction confirmed entries such as `backend\\pom.xml` became literal-backslash filenames; expected `backend/pom.xml` and `frontend/package.json` paths were absent. The manually entered `ZIP_CONTENT_CHECK=PASS` after the PowerShell error is not valid evidence. Rebuild a portable archive and revalidate. |
-| Fresh-folder test from the final zip | **UNVERIFIED — NOT RUN** | Backend/frontend passed in a fresh copy of the working tree, not from the final zip. A fresh folder on the same PC is not a separate clean machine. |
+| D6 dependency cleanup | **PASS** | For the ZIP runtime test, PostgreSQL, RabbitMQ, and RustFS became healthy, then `docker compose stop` and `docker compose ps` showed no containers. Volumes were not removed. |
+| D6 API/worker process cleanup | **PASS** | The ZIP test reported `API_FROM_ZIP=PASS` and `WORKER_FROM_ZIP=PASS`; afterward `APP_PROCESSES=STOPPED`. The earlier API PID 45728 was also stopped. |
+| Final `release-trace-dev.zip` | **PASS — PORTABLE ZIP FROM `fbaca00`** | WSL reported `ZIP_CHECK=PASS entries=127` and `EXTRACT_LAYOUT=PASS` from a fresh ext4 probe. The earlier PowerShell `Compress-Archive` attempt failed portability; its exact command is retained below. The final report-only commit still requires a final repackage and content check. |
+| Fresh-folder test from portable ZIP | **PASS — PRE-FINAL REPORT UPDATE** | In `/home/koorkon/releasetrace-final-zip.2a2OmO`, Maven passed 33/33 tests, frontend checks/build passed (with the npm advisory above), API/worker classpaths were confirmed in that copy, and readiness/liveness both returned HTTP 200 `UP`. The final report-only archive rebuild/check is still pending. |
 | Remote GitHub Actions run | **UNVERIFIED / NOT RUN** | No push was made, by project rule. |
 | Push or merge during D6 | **PASS — NONE ISSUED** | No D6 push or merge was issued. Do not push or merge without approval. |
 
@@ -102,4 +102,4 @@ For the final fresh-folder test, extract `release-trace-dev.zip` into a new WSL 
 
 ## Final decision
 
-D6 is at a **verification hold**, not a release PASS. Backend Maven and frontend gates passed in the supplied fresh ext4 working-tree copy, the post-fix PowerShell setup-check passed, API/worker runtime smoke evidence is PASS, and both app processes and Compose dependencies are stopped. The D6 commit is confirmed; Gitleaks, portable archive creation, and the final zip extraction test remain open. No zip link is provided because no verified zip exists yet.
+D6 is at a **verification hold**, not a release PASS. The portable WSL ZIP from `fbaca00` passed fresh-ext4 build/runtime checks, and services/processes were stopped. Gitleaks remains UNVERIFIED. The current report update must be committed, then the ZIP regenerated from that final commit and rechecked before the final D6 checkpoint. No final ZIP link is provided until that repackage is verified.
