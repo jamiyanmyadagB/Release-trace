@@ -21,7 +21,17 @@ The VS Code task **Start ALL** launches dependencies and the API, worker, and fr
 3. In the GitHub repository, open **Settings → Webhooks → Add webhook**. Set the Payload URL to `https://<your-ngrok-host>/api/v1/webhooks/github`, choose `application/json`, enter the shared secret, and select the events to deliver.
 4. GitHub signs the unmodified request body with `X-Hub-Signature-256` and identifies each delivery with `X-GitHub-Delivery`. Release-Trace returns HTTP 202 for a verified new delivery; duplicate delivery IDs are not queued again. Keep the tunnel URL private and stop the tunnel when testing is complete.
 
-The webhook endpoint currently accepts and queues raw GitHub payloads. Provider-specific normalization into CI evidence is a later phase; do not interpret receipt as evidence that a build or deployment passed.
+The GitHub endpoint accepts and queues raw payloads. The reduced GitLab adapter at `/api/v1/webhooks/gitlab` uses `GITLAB_WEBHOOK_TOKEN` and accepts only `Push Hook`, `Merge Request Hook`, and `Pipeline Hook`, with matching provider payload kinds and required repository/commit or pipeline fields. Configure GitLab's secret token to match the local environment variable. GitLab delivery UUIDs are deduplicated; accepted payloads are queued raw and are not translated into releases because no repository-to-tenant mapping is assumed.
+
+## CI evidence API (D5)
+
+CI callers with a bearer JWT can append evidence only to a release already owned by that caller's organization. The submitted provider, pipeline ID, and commit SHA must match the release:
+
+- `POST /api/v1/releases/{releaseId}/evidence/pipeline` records pipeline status and metadata.
+- `POST /api/v1/releases/{releaseId}/evidence/junit` accepts a JUnit XML report inside a JSON request, rejects DTD/external entities, and stores its summary and exact-report SHA-256.
+- `POST /api/v1/releases/{releaseId}/evidence/artifacts` records an artifact manifest (name, media type, size, and SHA-256). It does not upload the artifact binary to RustFS.
+
+Webhook receipt alone is never evidence that a build or deployment passed. The worker currently validates queued JSON and marks receipts processed; provider webhook-to-release normalization remains separate from these authenticated evidence endpoints.
 
 ## Project map
 
@@ -43,4 +53,4 @@ The webhook endpoint currently accepts and queues raw GitHub payloads. Provider-
 
 ## Current implementation status
 
-The locally merged D0 foundation, D1 identity/authentication, and D2 release-core work are complete. The current `feature/d3-webhook` branch contains D3 webhook intake and D4 worker/evidence changes; those changes are awaiting user-run Maven and RabbitMQ checks and must not be treated as verified yet. Document/email delivery, CI-provider evidence normalization, and full frontend screens remain pending.
+The locally merged D0–D4 work includes the foundation, identity, tenant-scoped releases, signed GitHub intake, durable worker/retry/DLQ, and append-only evidence. D5 CI evidence and the reduced GitLab adapter are implemented on `feature/d5-ci-gitlab`; WSL Maven verification passed (33 tests, no skips), and a local RabbitMQ runtime check confirmed processing and duplicate-delivery deduplication for GitLab push, merge-request, and pipeline events. D5 remains on its feature branch pending final review and local merge approval. Document/email delivery and full frontend screens remain pending.
