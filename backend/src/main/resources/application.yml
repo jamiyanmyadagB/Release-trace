@@ -49,6 +49,8 @@ release-trace:
     allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
   auth:
     cookie-secure: ${REFRESH_COOKIE_SECURE:false}
+  webhook:
+    github-secret: ${GITHUB_WEBHOOK_SECRET:}
 
 logging:
   level:
