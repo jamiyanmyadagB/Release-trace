@@ -1,6 +1,6 @@
 # D6 final review report
 
-**Checkpoint status: NOT READY TO CLAIM PASS.** D6 changes are on `feature/d6-hardening`, based on `b1d2dfb`; the initial Conventional Commit is confirmed as `8f47341`. The supplied WSL output confirms `git diff --check` exit 0, backend Maven verification exit 0, and frontend checks exit 0 in a fresh Linux-filesystem copy. The Windows PowerShell setup-check completes with `Setup check complete.` and all listed checks `[OK]`, including Java 21 and API port 8081. User-provided WSL runtime evidence confirms API and worker startup and HTTP 200 readiness/liveness responses. The three Compose dependencies were stopped without removing volumes. Gitleaks remains unavailable. Archive creation and the final zip test are still outstanding.
+**Checkpoint status: NOT READY TO CLAIM PASS.** D6 changes are on `feature/d6-hardening`, based on `b1d2dfb`; the initial Conventional Commit is confirmed as `8f47341`. The supplied WSL output confirms `git diff --check` exit 0, backend Maven verification exit 0, and frontend checks exit 0 in a fresh Linux-filesystem copy. The Windows PowerShell setup-check completes with `Setup check complete.` and all listed checks `[OK]`, including Java 21 and API port 8081. User-provided WSL runtime evidence confirms API and worker startup and HTTP 200 readiness/liveness responses. The three Compose dependencies were stopped without removing volumes. Gitleaks remains unavailable. The PowerShell archive was not portable: WSL extraction produced filenames containing literal backslashes instead of the required directory tree. A portable final archive and fresh-zip test remain outstanding.
 
 ## Phase history and observed scope
 
@@ -38,7 +38,7 @@ The current backend supports tenant-scoped releases, authenticated CI evidence s
 | D6 worker runtime startup | **PASS** | User-provided log reports a RabbitMQ connection and `Started WorkerApplication` with the process running. |
 | D6 dependency cleanup | **PASS** | User-provided `docker compose stop` stopped PostgreSQL, RabbitMQ, and RustFS. `docker compose ps` showed no containers; volumes were not removed. |
 | D6 API/worker process cleanup | **PASS** | User sent `kill -TERM 45728`; a subsequent process check reported `No API/worker Maven process found`. Compose dependencies are also stopped without deleting volumes. |
-| Final `release-trace-dev.zip` | **UNVERIFIED — NOT GENERATED** | No archive was produced or reported yet. |
+| Final `release-trace-dev.zip` | **FAIL — POWERSHELL ARCHIVE NOT PORTABLE** | WSL Python extraction confirmed entries such as `backend\\pom.xml` became literal-backslash filenames; expected `backend/pom.xml` and `frontend/package.json` paths were absent. The manually entered `ZIP_CONTENT_CHECK=PASS` after the PowerShell error is not valid evidence. Rebuild a portable archive and revalidate. |
 | Fresh-folder test from the final zip | **UNVERIFIED — NOT RUN** | Backend/frontend passed in a fresh copy of the working tree, not from the final zip. A fresh folder on the same PC is not a separate clean machine. |
 | Remote GitHub Actions run | **UNVERIFIED / NOT RUN** | No push was made, by project rule. |
 | Push or merge during D6 | **PASS — NONE ISSUED** | No D6 push or merge was issued. Do not push or merge without approval. |
@@ -49,38 +49,57 @@ The API/worker processes and Compose dependencies are confirmed stopped without 
 
 The D6 Conventional Commit `8f47341` is confirmed on `feature/d6-hardening`; the report now documents the safer archive procedure. Nothing was pushed or merged.
 
-The D6 commit is `8f47341` (`chore(d6): harden local setup and handoff`) on `feature/d6-hardening`; the WSL output showed a clean tree at that point. Run the following sequence from committed `HEAD` on the feature branch. It builds the staging tree from the committed Git archive, so `.git`, untracked `.env`/secrets, build outputs, dependencies, and local tooling files are not copied. It stops if prohibited output directories or `.env` files were accidentally tracked. Gitleaks remains unavailable, so this does not establish that arbitrary tracked files contain no secret values. **Record the exact `Compress-Archive` command used after running it.**
+The D6 commit is `8f47341` (`chore(d6): harden local setup and handoff`) on `feature/d6-hardening`. The Windows PowerShell 5.1 command below was actually tried, but its ZIP used backslashes in entry paths and failed the WSL ext4 extraction test; it is recorded for traceability, not as the final packaging method. **Exact `Compress-Archive` command used:**
 
 ```powershell
-$root = 'D:\7thsemester\DEVOPS_PROJECT'
-$ErrorActionPreference = 'Stop'
-$tracked = @(git -C $root ls-files)
-$forbidden = $tracked | Where-Object { ($_ -match '(^|/)\.env($|\.)' -and $_ -ne '.env.example') -or $_ -match '(^|/)(\.manus|node_modules|target|dist)(/|$)' }
-if ($forbidden) { throw "Remove prohibited tracked paths before packaging: $($forbidden -join ', ')" }
-$stage = Join-Path $env:TEMP ("release-trace-package-" + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $stage | Out-Null
-$tarPath = Join-Path $env:TEMP ("release-trace-package-" + [guid]::NewGuid().ToString('N') + '.tar')
-git -C $root archive --format=tar "--output=$tarPath" HEAD
-if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
-tar -xf $tarPath -C $stage
-if ($LASTEXITCODE -ne 0) { throw 'tar extraction failed' }
 Compress-Archive -Path "$stage\*" -DestinationPath "$root\release-trace-dev.zip" -Force -ErrorAction Stop
-if (-not (Test-Path (Join-Path $root 'release-trace-dev.zip'))) { throw 'Archive file was not created' }
-
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $root 'release-trace-dev.zip'))
-$entries = @($zip.Entries | ForEach-Object { $_.FullName })
-$zip.Dispose()
-$required = @('.env.example', 'README.md', 'backend/pom.xml', 'frontend/package.json')
-$missing = $required | Where-Object { $_ -notin $entries }
-$forbiddenEntries = $entries | Where-Object { (($_ -match '(^|/)\.env($|\.)') -and $_ -ne '.env.example') -or $_ -match '(^|/)(\.git|\.manus|node_modules|target|dist)(/|$)' }
-if ($missing) { throw "Required archive entries are missing: $($missing -join ', ')" }
-if ($forbiddenEntries) { throw "Prohibited archive entries found: $($forbiddenEntries -join ', ')" }
-Write-Output 'ZIP_CONTENT_CHECK=PASS'
 ```
+
+Create the final portable ZIP in WSL from committed `HEAD` using Python's standard `zipfile` library. Git archive staging excludes `.git` and untracked `.env`/secrets; the checks below reject tracked `.env*` files other than `.env.example`, and `.git`, `.manus`, `node_modules`, `target`, or `dist`. Gitleaks remains unavailable, so arbitrary tracked secret values are still UNVERIFIED.
+
+```bash
+cd /mnt/d/7thsemester/DEVOPS_PROJECT
+set -euo pipefail
+test "$(git branch --show-current)" = "feature/d6-hardening"
+test -z "$(git status --porcelain)" || { echo "STOP: working tree is not clean"; exit 1; }
+stage="$(mktemp -d "$HOME/releasetrace-package.XXXXXX")"
+git archive --format=tar HEAD | tar -xf - -C "$stage"
+python3 - "$stage" "$PWD/release-trace-dev.zip" <<'PY'
+from pathlib import Path
+import sys
+from zipfile import ZIP_DEFLATED, ZipFile
+
+root = Path(sys.argv[1])
+output = Path(sys.argv[2])
+files = sorted(path for path in root.rglob('*') if path.is_file())
+blocked = {'.git', '.manus', 'node_modules', 'target', 'dist'}
+for path in files:
+    relative = path.relative_to(root)
+    if any(part in blocked for part in relative.parts):
+        raise SystemExit(f'Prohibited tracked path: {relative}')
+    if relative.name == '.env' or (relative.name.startswith('.env.') and relative.name != '.env.example'):
+        raise SystemExit(f'Prohibited environment file: {relative}')
+
+with ZipFile(output, 'w', compression=ZIP_DEFLATED) as archive:
+    for path in files:
+        archive.write(path, path.relative_to(root).as_posix())
+
+with ZipFile(output) as archive:
+    names = archive.namelist()
+    required = {'.env.example', 'README.md', 'backend/pom.xml', 'frontend/package.json'}
+    missing = sorted(required.difference(names))
+    if missing:
+        raise SystemExit(f'Missing required archive entries: {missing}')
+    if any('\\' in name for name in names):
+        raise SystemExit('Non-portable backslash path found in ZIP')
+print(f'ZIP_CONTENT_CHECK=PASS ({len(names)} entries)')
+PY
+```
+
+Extract the final ZIP into a fresh WSL ext4 directory and rerun the backend/frontend checks from that extracted folder. Update the report with observed results, commit the report update, regenerate the ZIP from that final commit, and recheck the final archive.
 
 For the final fresh-folder test, extract `release-trace-dev.zip` into a new WSL ext4 directory. Verify `.env`, `.git`, `target`, `node_modules`, and `dist` are absent while `.env.example` is present. Follow the README quickstart from that extracted folder, rerun Maven/frontend checks, start the local services/API/worker, confirm readiness, and stop services without deleting volumes. Update the archive and this report only from observed results.
 
 ## Final decision
 
-D6 is at a **verification hold**, not a release PASS. Backend Maven and frontend gates passed in the supplied fresh ext4 working-tree copy, the post-fix PowerShell setup-check passed, API/worker runtime smoke evidence is PASS, and both app processes and Compose dependencies are stopped. The D6 commit is confirmed; Gitleaks, archive creation, and final zip extraction test remain open. No zip link is provided because no verified zip exists yet.
+D6 is at a **verification hold**, not a release PASS. Backend Maven and frontend gates passed in the supplied fresh ext4 working-tree copy, the post-fix PowerShell setup-check passed, API/worker runtime smoke evidence is PASS, and both app processes and Compose dependencies are stopped. The D6 commit is confirmed; Gitleaks, portable archive creation, and the final zip extraction test remain open. No zip link is provided because no verified zip exists yet.
