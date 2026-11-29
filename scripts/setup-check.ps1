@@ -10,7 +10,7 @@ $javaOutput = & java --version 2>&1
 $javaLine = ([string]($javaOutput | Select-Object -First 1)).Trim()
 $javaMajor = 0
 if ($javaLine -match 'version "([0-9]+)') { $javaMajor = [int]$Matches[1] }
-elseif ($javaLine -match 'java ([0-9]+)') { $javaMajor = [int]$Matches[1] }
+elseif ($javaLine -match '^(?:openjdk|java)\s+([0-9]+)') { $javaMajor = [int]$Matches[1] }
 Report 'Java 21' ($javaMajor -eq 21) $javaLine
 
 $nodeLine = ([string](& node.exe --version 2>&1)).Trim()
@@ -48,12 +48,33 @@ function Test-PortAvailable([int]$Port) {
     }
 }
 
-foreach ($port in @(8080, 5173, 5432, 5672, 9000, 9001, 15672)) {
+$apiPort = 8080
+if (Test-Path $envPath) {
+    $serverPortSetting = Get-Content $envPath | Where-Object { $_ -match '^\s*SERVER_PORT\s*=' } | Select-Object -Last 1
+    if ($null -ne $serverPortSetting) {
+        if ($serverPortSetting -match '^\s*SERVER_PORT\s*=\s*([0-9]{1,5})\s*$') {
+            $candidatePort = [int]$Matches[1]
+            if ($candidatePort -ge 1 -and $candidatePort -le 65535) {
+                $apiPort = $candidatePort
+            } else {
+                Report 'SERVER_PORT' $false 'Use a port number between 1 and 65535 in .env'
+            }
+        } else {
+            Report 'SERVER_PORT' $false 'Use a numeric SERVER_PORT value in .env'
+        }
+    }
+}
+
+foreach ($port in @(5173, 5432, 5672, 9000, 9001, 15672)) {
     $available = Test-PortAvailable $port
     if ($available) { $portDetail = 'available' }
     else { $portDetail = 'in use; identify the process before starting the stack' }
     Report "Port $port" $available $portDetail
 }
+$apiPortAvailable = Test-PortAvailable $apiPort
+if ($apiPortAvailable) { $apiPortDetail = 'available' }
+else { $apiPortDetail = 'in use; change SERVER_PORT or stop the process using it' }
+Report "API port $apiPort" $apiPortAvailable $apiPortDetail
 
 if ($failed) {
     Write-Host 'Setup check found requirements to resolve.'
