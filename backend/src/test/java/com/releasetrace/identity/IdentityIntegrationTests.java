@@ -159,6 +159,89 @@ class IdentityIntegrationTests {
     }
 
     @Test
+    void ciPipelineJUnitAndArtifactEvidenceAreTenantScopedAndChecksummed() throws Exception {
+        String alphaToken = json(register("Evidence Alpha", "Alpha Admin", "evidence-alpha@test.test"))
+                .path("accessToken").asText();
+        String commitSha = "b".repeat(40);
+        String releasePayload = objectMapper.createObjectNode()
+                .put("provider", "gitlab")
+                .put("repository", "northstar/api")
+                .put("commitSha", commitSha)
+                .put("pipelineId", "pipeline-42")
+                .toString();
+        MvcResult created = mockMvc.perform(post("/api/v1/releases")
+                        .header("Authorization", "Bearer " + alphaToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(releasePayload))
+                .andExpect(status().isCreated()).andReturn();
+        String releaseId = json(created).path("releaseId").asText();
+
+        String pipelinePayload = objectMapper.createObjectNode()
+                .put("provider", "gitlab")
+                .put("pipelineId", "pipeline-42")
+                .put("commitSha", commitSha)
+                .put("status", "success")
+                .put("ref", "main")
+                .put("url", "https://gitlab.example.test/northstar/api/pipelines/42")
+                .toString();
+        mockMvc.perform(post("/api/v1/releases/{releaseId}/evidence/pipeline", releaseId)
+                        .header("Authorization", "Bearer " + alphaToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(pipelinePayload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("PIPELINE"))
+                .andExpect(jsonPath("$.sha256Checksum").isNotEmpty());
+
+        String mismatchedPipelinePayload = objectMapper.createObjectNode()
+                .put("provider", "gitlab")
+                .put("pipelineId", "pipeline-other")
+                .put("commitSha", commitSha)
+                .put("status", "success")
+                .put("ref", "main")
+                .toString();
+        mockMvc.perform(post("/api/v1/releases/{releaseId}/evidence/pipeline", releaseId)
+                        .header("Authorization", "Bearer " + alphaToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(mismatchedPipelinePayload))
+                .andExpect(status().isBadRequest());
+
+        String junitPayload = objectMapper.createObjectNode()
+                .put("provider", "gitlab")
+                .put("pipelineId", "pipeline-42")
+                .put("commitSha", commitSha)
+                .put("reportXml", "<testsuites><testsuite tests=\"2\" failures=\"1\" errors=\"0\" skipped=\"0\" time=\"0.25\"/></testsuites>")
+                .toString();
+        mockMvc.perform(post("/api/v1/releases/{releaseId}/evidence/junit", releaseId)
+                        .header("Authorization", "Bearer " + alphaToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(junitPayload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("TEST_RESULT"))
+                .andExpect(jsonPath("$.payloadJson").value(org.hamcrest.Matchers.containsString("\"failures\":1")));
+
+        String artifactPayload = objectMapper.createObjectNode()
+                .put("provider", "gitlab")
+                .put("pipelineId", "pipeline-42")
+                .put("commitSha", commitSha)
+                .put("artifactName", "release-bundle.zip")
+                .put("mediaType", "application/zip")
+                .put("sizeBytes", 4096)
+                .put("sha256", "c".repeat(64))
+                .toString();
+        mockMvc.perform(post("/api/v1/releases/{releaseId}/evidence/artifacts", releaseId)
+                        .header("Authorization", "Bearer " + alphaToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(artifactPayload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("BUILD"));
+
+        String betaToken = json(register("Evidence Beta", "Beta Admin", "evidence-beta@test.test"))
+                .path("accessToken").asText();
+        mockMvc.perform(post("/api/v1/releases/{releaseId}/evidence/pipeline", releaseId)
+                        .header("Authorization", "Bearer " + betaToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(pipelinePayload))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/v1/releases/{releaseId}/evidence/pipeline", releaseId)
+                        .contentType(MediaType.APPLICATION_JSON).content(pipelinePayload))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void openApiDescriptionAndSwaggerUiArePublic() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
