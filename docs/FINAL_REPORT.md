@@ -1,6 +1,6 @@
 # D6 final review report
 
-**Checkpoint status: NOT READY TO CLAIM PASS.** D6 changes are on `feature/d6-hardening`, based on `b1d2dfb`; the initial Conventional Commit is `8f47341`, followed by local report commits. A WSL/Python portable ZIP from commit `fbaca00` passed archive entry/layout checks and fresh-ext4 Maven, frontend, and API/worker smoke checks. The Windows PowerShell setup-check completed with all listed checks `[OK]`, including Java 21 and API port 8081. Gitleaks remains unavailable. This report update must be committed, then the ZIP regenerated from that final commit and its contents rechecked.
+**D6 final checkpoint: locally verified; not pushed or merged.** The branch is `feature/d6-hardening`, based on `b1d2dfb`; the implementation Conventional Commit is `8f47341`, followed by report-only commits. Backend/frontend and API/worker smoke checks passed from a fresh ext4 extraction of the portable archive; the final report-only archive was also checked for required/excluded paths and extraction layout. The Windows PowerShell setup-check completed with all listed checks `[OK]`, including Java 21 and API port 8081. Gitleaks remains UNVERIFIED; this is not a clean secret-scan claim.
 
 ## Phase history and observed scope
 
@@ -38,8 +38,8 @@ The current backend supports tenant-scoped releases, authenticated CI evidence s
 | D6 worker runtime startup | **PASS** | User-provided log reports a RabbitMQ connection and `Started WorkerApplication` with the process running. |
 | D6 dependency cleanup | **PASS** | For the ZIP runtime test, PostgreSQL, RabbitMQ, and RustFS became healthy, then `docker compose stop` and `docker compose ps` showed no containers. Volumes were not removed. |
 | D6 API/worker process cleanup | **PASS** | The ZIP test reported `API_FROM_ZIP=PASS` and `WORKER_FROM_ZIP=PASS`; afterward `APP_PROCESSES=STOPPED`. The earlier API PID 45728 was also stopped. |
-| Final `release-trace-dev.zip` | **PASS — PORTABLE ZIP FROM `fbaca00`** | WSL reported `ZIP_CHECK=PASS entries=127` and `EXTRACT_LAYOUT=PASS` from a fresh ext4 probe. The earlier PowerShell `Compress-Archive` attempt failed portability; its exact command is retained below. The final report-only commit still requires a final repackage and content check. |
-| Fresh-folder test from portable ZIP | **PASS — PRE-FINAL REPORT UPDATE** | In `/home/koorkon/releasetrace-final-zip.2a2OmO`, Maven passed 33/33 tests, frontend checks/build passed (with the npm advisory above), API/worker classpaths were confirmed in that copy, and readiness/liveness both returned HTTP 200 `UP`. The final report-only archive rebuild/check is still pending. |
+| Final `release-trace-dev.zip` | **PASS — PORTABLE WSL ZIP** | WSL reported `FINAL_ZIP_CHECK=PASS entries=127` and `FINAL_ZIP_EXTRACT=PASS` from a fresh ext4 folder. The earlier PowerShell `Compress-Archive` attempt failed portability; its exact command is retained below. The report-only final archive was regenerated and rechecked. |
+| Fresh-folder test from portable ZIP | **PASS** | In `/home/koorkon/releasetrace-final-zip.2a2OmO`, Maven passed 33/33 tests, frontend checks/build passed (with the npm advisory above), API/worker classpaths were confirmed in that copy, and readiness/liveness both returned HTTP 200 `UP`. The later report-only archive was separately extracted and path-checked. |
 | Remote GitHub Actions run | **UNVERIFIED / NOT RUN** | No push was made, by project rule. |
 | Push or merge during D6 | **PASS — NONE ISSUED** | No D6 push or merge was issued. Do not push or merge without approval. |
 
@@ -102,4 +102,4 @@ For the final fresh-folder test, extract `release-trace-dev.zip` into a new WSL 
 
 ## Final decision
 
-D6 is at a **verification hold**, not a release PASS. The portable WSL ZIP from `fbaca00` passed fresh-ext4 build/runtime checks, and services/processes were stopped. Gitleaks remains UNVERIFIED. The current report update must be committed, then the ZIP regenerated from that final commit and rechecked before the final D6 checkpoint. No final ZIP link is provided until that repackage is verified.
+D6 final checkpoint is complete locally. The portable ZIP was rebuilt from committed `HEAD` and its 127 entries and fresh-ext4 extraction layout passed. Backend, frontend, and API/worker checks passed from a fresh, code-identical archive extraction; all test processes and Compose containers were stopped without deleting volumes. Gitleaks remains UNVERIFIED, npm reported 1 moderate and 1 high advisory, and no push or merge was made. This is a local D6 checkpoint, not a production-readiness or secret-scan PASS.
