@@ -1,0 +1,18 @@
+{
+  "object_kind": "pipeline",
+  "event_type": "pipeline",
+  "user": { "username": "ci-bot" },
+  "project": {
+    "id": 2391,
+    "path_with_namespace": "northstar/api",
+    "web_url": "https://gitlab.example.test/northstar/api"
+  },
+  "object_attributes": {
+    "id": 4812,
+    "status": "success",
+    "ref": "main",
+    "sha": "b2c3d4e5f6789012345678901234567890abcde1",
+    "web_url": "https://gitlab.example.test/northstar/api/-/pipelines/4812",
+    "source": "push"
+  }
+}

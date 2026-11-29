@@ -51,6 +51,7 @@ release-trace:
     cookie-secure: ${REFRESH_COOKIE_SECURE:false}
   webhook:
     github-secret: ${GITHUB_WEBHOOK_SECRET:}
+    gitlab-token: ${GITLAB_WEBHOOK_TOKEN:}
 
 logging:
   level:
