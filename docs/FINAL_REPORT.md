@@ -1,6 +1,6 @@
 # D6 final review report
 
-**Checkpoint status: NOT READY TO CLAIM PASS.** D6 documentation and safe local-port fixes are in the working tree on `feature/d6-hardening`, based on `b1d2dfb`. The supplied WSL output confirms `git diff --check` exit 0, backend Maven verification exit 0, and frontend checks exit 0 in a fresh Linux-filesystem copy. The Windows PowerShell setup-check completes with `Setup check complete.` and all listed checks `[OK]`, including Java 21 and API port 8081. User-provided WSL runtime evidence confirms API and worker startup and HTTP 200 readiness/liveness responses. The three Compose dependencies were stopped without removing volumes. Gitleaks remains unavailable. D6 commit, archive creation, and the final zip test are still outstanding.
+**Checkpoint status: NOT READY TO CLAIM PASS.** D6 changes are on `feature/d6-hardening`, based on `b1d2dfb`; the initial Conventional Commit is confirmed as `8f47341`. The supplied WSL output confirms `git diff --check` exit 0, backend Maven verification exit 0, and frontend checks exit 0 in a fresh Linux-filesystem copy. The Windows PowerShell setup-check completes with `Setup check complete.` and all listed checks `[OK]`, including Java 21 and API port 8081. User-provided WSL runtime evidence confirms API and worker startup and HTTP 200 readiness/liveness responses. The three Compose dependencies were stopped without removing volumes. Gitleaks remains unavailable. Archive creation and the final zip test are still outstanding.
 
 ## Phase history and observed scope
 
@@ -45,25 +45,42 @@ The current backend supports tenant-scoped releases, authenticated CI evidence s
 
 ## Remaining requirements to reach the final checkpoint
 
-The API/worker processes and Compose dependencies are confirmed stopped without deleting volumes. Run one final branch/status and `git diff --check` audit before creating the feature-branch commit. Gitleaks remains UNVERIFIED unless a working installation is available and the scan returns a clean result.
+The API/worker processes and Compose dependencies are confirmed stopped without deleting volumes. The final branch/status audit confirmed `feature/d6-hardening`, the expected D6 paths, and `git diff --check` exit 0. Gitleaks remains UNVERIFIED because it was unavailable.
 
-After the final branch/status and `git diff --check` audit, create the Conventional Commit on `feature/d6-hardening`; do not push or merge.
+The D6 Conventional Commit `8f47341` is confirmed on `feature/d6-hardening`; the report now documents the safer archive procedure. Nothing was pushed or merged.
 
-After committing, run this packaging sequence in PowerShell. It builds the staging tree from the committed Git archive, so `.git`, untracked `.env`/secrets, build outputs, dependencies, and local tooling files are not copied. It stops if prohibited output directories or `.env` files were accidentally tracked. **The `Compress-Archive` command below is the exact intended command; it has not been executed yet.**
+The D6 commit is `8f47341` (`chore(d6): harden local setup and handoff`) on `feature/d6-hardening`; the WSL output showed a clean tree at that point. Run the following sequence from committed `HEAD` on the feature branch. It builds the staging tree from the committed Git archive, so `.git`, untracked `.env`/secrets, build outputs, dependencies, and local tooling files are not copied. It stops if prohibited output directories or `.env` files were accidentally tracked. Gitleaks remains unavailable, so this does not establish that arbitrary tracked files contain no secret values. **Record the exact `Compress-Archive` command used after running it.**
 
 ```powershell
 $root = 'D:\7thsemester\DEVOPS_PROJECT'
+$ErrorActionPreference = 'Stop'
 $tracked = @(git -C $root ls-files)
 $forbidden = $tracked | Where-Object { ($_ -match '(^|/)\.env($|\.)' -and $_ -ne '.env.example') -or $_ -match '(^|/)(\.manus|node_modules|target|dist)(/|$)' }
 if ($forbidden) { throw "Remove prohibited tracked paths before packaging: $($forbidden -join ', ')" }
 $stage = Join-Path $env:TEMP ("release-trace-package-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
-git -C $root archive --format=tar HEAD | tar -xf - -C $stage
-Compress-Archive -Path "$stage\*" -DestinationPath "$root\release-trace-dev.zip" -Force
+$tarPath = Join-Path $env:TEMP ("release-trace-package-" + [guid]::NewGuid().ToString('N') + '.tar')
+git -C $root archive --format=tar "--output=$tarPath" HEAD
+if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
+tar -xf $tarPath -C $stage
+if ($LASTEXITCODE -ne 0) { throw 'tar extraction failed' }
+Compress-Archive -Path "$stage\*" -DestinationPath "$root\release-trace-dev.zip" -Force -ErrorAction Stop
+if (-not (Test-Path (Join-Path $root 'release-trace-dev.zip'))) { throw 'Archive file was not created' }
+
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $root 'release-trace-dev.zip'))
+$entries = @($zip.Entries | ForEach-Object { $_.FullName })
+$zip.Dispose()
+$required = @('.env.example', 'README.md', 'backend/pom.xml', 'frontend/package.json')
+$missing = $required | Where-Object { $_ -notin $entries }
+$forbiddenEntries = $entries | Where-Object { (($_ -match '(^|/)\.env($|\.)') -and $_ -ne '.env.example') -or $_ -match '(^|/)(\.git|\.manus|node_modules|target|dist)(/|$)' }
+if ($missing) { throw "Required archive entries are missing: $($missing -join ', ')" }
+if ($forbiddenEntries) { throw "Prohibited archive entries found: $($forbiddenEntries -join ', ')" }
+Write-Output 'ZIP_CONTENT_CHECK=PASS'
 ```
 
 For the final fresh-folder test, extract `release-trace-dev.zip` into a new WSL ext4 directory. Verify `.env`, `.git`, `target`, `node_modules`, and `dist` are absent while `.env.example` is present. Follow the README quickstart from that extracted folder, rerun Maven/frontend checks, start the local services/API/worker, confirm readiness, and stop services without deleting volumes. Update the archive and this report only from observed results.
 
 ## Final decision
 
-D6 is at a **verification hold**, not a release PASS. Backend Maven and frontend gates passed in the supplied fresh ext4 working-tree copy, the post-fix PowerShell setup-check passed, API/worker runtime smoke evidence is PASS, and both app processes and Compose dependencies are stopped. The final pre-commit status/diff audit, Gitleaks, D6 commit, archive creation, and final zip extraction test remain open. No zip link is provided because no verified zip exists yet.
+D6 is at a **verification hold**, not a release PASS. Backend Maven and frontend gates passed in the supplied fresh ext4 working-tree copy, the post-fix PowerShell setup-check passed, API/worker runtime smoke evidence is PASS, and both app processes and Compose dependencies are stopped. The D6 commit is confirmed; Gitleaks, archive creation, and final zip extraction test remain open. No zip link is provided because no verified zip exists yet.
