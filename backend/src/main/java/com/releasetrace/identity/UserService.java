@@ -35,6 +35,14 @@ public class UserService {
     }
 
     @Transactional
+    public UserSummary updateNotifications(UUID organizationId, UUID userId, boolean enabled) {
+        AppUser user = users.findByIdAndOrganization_Id(userId, organizationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        user.setNotificationsEnabled(enabled);
+        return UserSummary.from(users.save(user));
+    }
+
+    @Transactional
     public UserSummary create(UUID organizationId, CreateUserRequest request) {
         if (users.existsByEmailIgnoreCase(request.email())) {
             throw new DuplicateEmailException();

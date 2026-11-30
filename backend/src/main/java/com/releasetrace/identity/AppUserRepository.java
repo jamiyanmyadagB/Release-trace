@@ -10,4 +10,5 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     boolean existsByEmailIgnoreCase(String email);
     Optional<AppUser> findByIdAndOrganization_Id(UUID id, UUID organizationId);
     List<AppUser> findAllByOrganization_IdOrderByCreatedAtAsc(UUID organizationId);
+    List<AppUser> findAllByOrganization_IdAndNotificationsEnabledTrueOrderByCreatedAtAsc(UUID organizationId);
 }

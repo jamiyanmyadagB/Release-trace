@@ -40,6 +40,18 @@ jobs:
         working-directory: frontend
         run: npm run check
 
+  compose-config:
+    name: compose-config
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate dependency stack
+        run: docker compose -f docker-compose.yml config -q
+      - name: Validate full stack
+        run: docker compose -f docker-compose.full.yml config -q
+      - name: Validate full stack with monitoring overlay
+        run: docker compose -f docker-compose.full.yml -f docker-compose.monitoring.yml config -q
+
   secret-scan:
     name: gitleaks
     runs-on: ubuntu-latest

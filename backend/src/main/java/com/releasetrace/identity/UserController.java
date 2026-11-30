@@ -9,6 +9,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,6 +35,14 @@ public class UserController {
         return userService.get(principal.getOrganizationId(), userId);
     }
 
+    @PatchMapping("/{userId}/notifications")
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserSummary updateNotifications(@AuthenticationPrincipal AuthenticatedUser principal,
+                                           @PathVariable UUID userId,
+                                           @Valid @RequestBody NotificationPreferenceRequest request) {
+        return userService.updateNotifications(principal.getOrganizationId(), userId, request.enabled());
+    }
+
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
@@ -41,4 +50,7 @@ public class UserController {
                               @Valid @RequestBody CreateUserRequest request) {
         return userService.create(principal.getOrganizationId(), request);
     }
+
+    public record NotificationPreferenceRequest(
+            @jakarta.validation.constraints.NotNull Boolean enabled) { }
 }
