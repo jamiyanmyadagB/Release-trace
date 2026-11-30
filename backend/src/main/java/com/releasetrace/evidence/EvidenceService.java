@@ -81,6 +81,26 @@ public class EvidenceService {
                 nextVersion, source, sourceIdentifier, collectedAt);
     }
 
+    @Transactional(readOnly = true)
+    public List<EvidenceRecord> listForRelease(UUID releaseRecordId) {
+        return jdbcTemplate.query("""
+                SELECT id, release_record_id, evidence_type, payload::text AS payload_json,
+                       checksum, evidence_version, source, source_identifier, collected_at
+                FROM evidence_records
+                WHERE release_record_id = ?
+                ORDER BY collected_at DESC, evidence_type, evidence_version DESC
+                """, (result, row) -> new EvidenceRecord(
+                result.getObject("id", UUID.class),
+                result.getObject("release_record_id", UUID.class),
+                EvidenceType.valueOf(result.getString("evidence_type")),
+                result.getString("payload_json"),
+                result.getString("checksum").trim(),
+                result.getInt("evidence_version"),
+                result.getString("source"),
+                result.getString("source_identifier"),
+                result.getTimestamp("collected_at").toInstant()), releaseRecordId);
+    }
+
     private void lockRelease(UUID releaseRecordId) {
         try {
             jdbcTemplate.queryForObject("SELECT id FROM release_records WHERE id = ? FOR UPDATE",

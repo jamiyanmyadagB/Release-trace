@@ -70,7 +70,14 @@ public class FoundationSecurityConfiguration {
     }
 
     @Bean
+    PublicRateLimitFilter publicRateLimitFilter(
+            @Value("${release-trace.security.public-rate-limit-per-minute:20}") int capacityPerMinute) {
+        return new PublicRateLimitFilter(capacityPerMinute);
+    }
+
+    @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationFilter jwtFilter,
+                                             PublicRateLimitFilter publicRateLimitFilter,
                                              CorsConfigurationSource corsConfigurationSource) throws Exception {
         return http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
@@ -79,7 +86,11 @@ public class FoundationSecurityConfiguration {
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(
                         (request, response, exception) -> response.sendError(401)))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/actuator/health", "/actuator/health/**", "/error",
+                        // /actuator/prometheus is scraped by Prometheus without a
+                        // session. Restrict it at the network layer in any shared
+                        // environment; /actuator/metrics stays authenticated.
+                        .requestMatchers("/actuator/health", "/actuator/health/**",
+                                "/actuator/prometheus", "/error",
                                 "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/register", "/api/v1/auth/login",
@@ -89,7 +100,7 @@ public class FoundationSecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/v1/feedback/public/*/response").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(new PublicRateLimitFilter(), JwtAuthenticationFilter.class)
+                .addFilterBefore(publicRateLimitFilter, JwtAuthenticationFilter.class)
                 .build();
     }
 }

@@ -14,7 +14,24 @@ import org.springframework.http.HttpMethod;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 public class PublicRateLimitFilter extends OncePerRequestFilter {
+    static final int DEFAULT_CAPACITY_PER_MINUTE = 20;
+
     private final ConcurrentMap<String, Bucket> buckets = new ConcurrentHashMap<>();
+    private final int capacityPerMinute;
+
+    /**
+     * @param capacityPerMinute requests allowed per client address per minute for
+     *                          each limited public path. Configurable so load tests
+     *                          and end-to-end suites can raise it deliberately;
+     *                          production keeps the default 20.
+     */
+    public PublicRateLimitFilter(int capacityPerMinute) {
+        this.capacityPerMinute = capacityPerMinute > 0 ? capacityPerMinute : DEFAULT_CAPACITY_PER_MINUTE;
+    }
+
+    public PublicRateLimitFilter() {
+        this(DEFAULT_CAPACITY_PER_MINUTE);
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -54,8 +71,8 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
 
     private Bucket newBucket() {
         Bandwidth limit = Bandwidth.builder()
-                .capacity(20)
-                .refillGreedy(20, Duration.ofMinutes(1))
+                .capacity(capacityPerMinute)
+                .refillGreedy(capacityPerMinute, Duration.ofMinutes(1))
                 .build();
         return Bucket.builder().addLimit(limit).build();
     }

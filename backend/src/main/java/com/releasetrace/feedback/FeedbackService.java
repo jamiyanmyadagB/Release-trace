@@ -242,6 +242,27 @@ public class FeedbackService {
         return request.getStatus() == FeedbackRequestStatus.EXPIRED;
     }
 
+    @Transactional(readOnly = true)
+    public FeedbackDtos.EmailPreview previewEmail(UUID organizationId, String releaseId, UUID stakeholderUserId) {
+        ReleaseRecord release = releases.findByOrganization_IdAndReleaseId(organizationId, releaseId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Release not found"));
+        AppUser recipient = users.findByIdAndOrganization_Id(stakeholderUserId, organizationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        String subject = "[" + release.getReleaseId() + "] How did this release go?";
+        String body = "Hello " + recipient.getFullName() + ",\n\n" + emailSummary(release, recipient)
+                + "\n\nShare feedback (link expires in 14 days): "
+                + publicBaseUrl + "/feedback/[single-use-token]";
+        return new FeedbackDtos.EmailPreview(release.getReleaseId(),
+                recipient.getStakeholderType().name(), maskEmail(recipient.getEmail()), subject, body,
+                recipient.isNotificationsEnabled());
+    }
+
+    private static String maskEmail(String email) {
+        int at = email.indexOf('@');
+        if (at <= 0) return "[redacted]";
+        return email.substring(0, 1) + "***" + email.substring(at);
+    }
+
     private void sendFeedbackEmail(AppUser recipient, ReleaseRecord release, String token, String subject)
             throws MessagingException {
         String summary = emailSummary(release, recipient);

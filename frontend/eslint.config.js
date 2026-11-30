@@ -5,7 +5,7 @@ import refresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules'] },
+  { ignores: ['dist', 'node_modules', 'e2e', 'playwright.config.ts', 'playwright-report', 'test-results', 'playwright-screenshots'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
