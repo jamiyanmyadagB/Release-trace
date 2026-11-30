@@ -41,6 +41,14 @@ public class CiEvidenceController {
         this.junitReportParser = new JUnitReportParser();
     }
 
+    @org.springframework.web.bind.annotation.GetMapping
+    public java.util.List<EvidenceRecord> listEvidence(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @PathVariable String releaseId) {
+        ReleaseResponse release = scopedRelease(principal, releaseId);
+        return evidenceService.listForRelease(release.id());
+    }
+
     @PostMapping("/pipeline")
     public ResponseEntity<EvidenceRecord> ingestPipeline(
             @AuthenticationPrincipal AuthenticatedUser principal,

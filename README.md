@@ -5,12 +5,10 @@ Release-Trace is a development project for collecting verifiable evidence about 
 ## Quickstart (Windows + VS Code)
 
 1. Install **Java 21**, **Node.js 20+**, Maven 3.9+, and Docker Desktop; start Docker Desktop and open this folder in VS Code.
-2. In PowerShell, run `Copy-Item .env.example .env`, then `./scripts/setup-check.ps1`.
-3. Start local dependencies with `./scripts/start-dev.ps1` (PostgreSQL, RabbitMQ, RustFS only).
-4. In a terminal, run `mvn -Dstart-class=com.releasetrace.ReleaseTraceApplication -f backend/pom.xml spring-boot:run`.
-5. To run the asynchronous worker, use another terminal and run `mvn -Dstart-class=com.releasetrace.worker.WorkerApplication -f backend/pom.xml spring-boot:run`.
-6. In another terminal, run `cd frontend; npm.cmd install; npm.cmd run dev`.
-7. Open <http://localhost:5173>; check the API at <http://localhost:8080/actuator/health> and Swagger UI at <http://localhost:8080/swagger-ui.html>. If Jenkins uses port 8080, set `SERVER_PORT=8081` in your ignored `.env` and use port 8081 for the API URLs. Stop dependencies with `./scripts/stop-dev.ps1`.
+2. In PowerShell, run `Copy-Item .env.example .env`. If Jenkins owns port 8080, set `SERVER_PORT=8081` in `.env`; then run `./scripts/setup-check.ps1`.
+3. Start local dependencies with `./scripts/start-dev.ps1` (PostgreSQL, RabbitMQ, and RustFS only).
+4. In one terminal, start the API with `mvn -Dstart-class=com.releasetrace.ReleaseTraceApplication -f backend/pom.xml spring-boot:run`; in a second, start the worker with `mvn -Dstart-class=com.releasetrace.worker.WorkerApplication -f backend/pom.xml spring-boot:run`.
+5. In another terminal, run `cd frontend; npm.cmd ci; npm.cmd run dev`. Open <http://localhost:5173>; check API health and Swagger UI at `http://localhost:<SERVER_PORT>/actuator/health` and `http://localhost:<SERVER_PORT>/swagger-ui.html` (default port: 8080). Vite's `/api` and `/actuator` proxies follow `SERVER_PORT` from the root `.env`. Stop app terminals with Ctrl+C, then run `./scripts/stop-dev.ps1` to stop dependencies.
 
 The VS Code task **Start ALL** launches dependencies and the API, worker, and frontend in separate terminals. For a PowerShell policy that blocks `npm.ps1`, use `npm.cmd` as shown above. Do not store real credentials in `.env.example` or commit `.env`.
 
@@ -33,6 +31,16 @@ CI callers with a bearer JWT can append evidence only to a release already owned
 
 Webhook receipt alone is never evidence that a build or deployment passed. The worker currently validates queued JSON and marks receipts processed; provider webhook-to-release normalization remains separate from these authenticated evidence endpoints.
 
+## Stakeholder feedback (H1)
+
+An organization ADMIN can manually request feedback for a release with `POST /api/v1/releases/{releaseId}/feedback-requests`. The API targets notification-enabled stakeholder accounts in that release's organization. Organization-level feedback summaries are available at `GET /api/v1/feedback/summary`; release-specific summaries are available at `GET /api/v1/releases/{releaseId}/feedback`.
+
+Stakeholders use the public React route `/feedback/{token}`. It retrieves the release context and submits a rating (1–5), category, and optional comment through the token-scoped public API. Tokens are random URL-safe values; only SHA-256 hashes are stored. A token expires after 14 days and accepts at most one response. The public feedback endpoints are rate-limited per client address in each API process.
+
+Email delivery uses Spring Mail settings in the ignored `.env`: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `MAIL_FROM`. Set `APP_PUBLIC_URL` to the frontend origin recipients can reach; the local default is `http://localhost:5173`. With no SMTP host configured, the API records delivery as failed rather than claiming that a message was sent. Integration tests use a mocked mail sender; real SMTP delivery has not been verified.
+
+H1 currently supports only the manual ADMIN request endpoint; there is no release `COMPLETE` lifecycle event to trigger automatic requests. The React admin/dashboard and authentication screens remain unimplemented, so admins must use the API or Swagger UI. No Resend provider/worker or document/PDF generation has been added.
+
 ## Project map
 
 - `backend/` — Java 21 / Spring Boot modular monolith and worker entrypoint.
@@ -42,6 +50,14 @@ Webhook receipt alone is never evidence that a build or deployment passed. The w
 - `scripts/` — PowerShell and shell setup/start/stop helpers.
 - `.vscode/` — recommended extensions, tasks, settings, and Java debug launches.
 - `.github/workflows/` — pull-request CI checks.
+
+## Project documents
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Your setup checklist](docs/YOUR_TURN.md)
+- [Five-minute demo](docs/DEMO.md)
+- [D6 risk register](docs/D6_RISK_REGISTER.md)
+- [D6 final report](docs/FINAL_REPORT.md)
 
 ## Troubleshooting
 
@@ -53,4 +69,15 @@ Webhook receipt alone is never evidence that a build or deployment passed. The w
 
 ## Current implementation status
 
-The locally merged D0–D4 work includes the foundation, identity, tenant-scoped releases, signed GitHub intake, durable worker/retry/DLQ, and append-only evidence. D5 CI evidence and the reduced GitLab adapter are implemented on `feature/d5-ci-gitlab`; WSL Maven verification passed (33 tests, no skips), and a local RabbitMQ runtime check confirmed processing and duplicate-delivery deduplication for GitLab push, merge-request, and pipeline events. D5 remains on its feature branch pending final review and local merge approval. Document/email delivery and full frontend screens remain pending.
+D0–D5 are merged locally into `main`. H1 (stakeholder feedback) plus the workspace UI and the DevOps deliverables are on the `feature/h1-feedback` working branch; **nothing has been pushed** (no remote is configured).
+
+Verified on this machine, 2026-11-30:
+
+- Backend `mvn -B -f backend/pom.xml verify` → 36 tests, 0 failures, 0 errors, **0 skipped** (Testcontainers now reaches Docker; see `backend/src/test/resources/docker-java.properties`).
+- Frontend `npm run check` → lint, typecheck and Vite production build all succeed.
+- Playwright E2E + visual suite (`npm run e2e`) → 11 tests pass, including screenshots at 375/768/1280px in both Cream and Ink themes (`docs/screenshots/`).
+- Gitleaks (worktree and full history) → no leaks found.
+- API runtime: `/actuator/health/readiness` → `200 {"status":"UP"}` on port 8081; Flyway migrated to V6.
+- `docker compose config -q` passes for the dependency stack, the full stack, and both monitoring combinations; the frontend image builds.
+
+Still unverified: remote CI/Jenkins runs (nothing is pushed), `terraform validate`/`plan` and `helm template` (neither CLI is installed here), and real SMTP delivery. npm still reports one moderate and one high advisory; no forced fix was applied. The React workspace screens read only persisted API data — there is no lifecycle status, so none is displayed.
