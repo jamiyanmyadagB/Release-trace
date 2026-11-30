@@ -1,6 +1,6 @@
 # D6 final review report
 
-**D6 final checkpoint: locally verified; not pushed or merged.** The branch is `feature/d6-hardening`, based on `b1d2dfb`; the implementation Conventional Commit is `8f47341`, followed by report-only commits. Backend/frontend and API/worker smoke checks passed from a fresh ext4 extraction of the portable archive; the final report-only archive was also checked for required/excluded paths and extraction layout. The Windows PowerShell setup-check completed with all listed checks `[OK]`, including Java 21 and API port 8081. Gitleaks remains UNVERIFIED; this is not a clean secret-scan claim.
+**D6 checkpoint: held pending final live audit and repackaging.** Latest user-provided Git output shows `feature/d6-hardening` at `55cd7b3 (HEAD -> feature/d6-hardening) docs(d6): finalize D6 verification report`, with `docs/FINAL_REPORT.md` modified and `docs/VERIFICATION_LOG.md` untracked at the time. The H0 rerun then passed Maven verification (33 tests, no failures/errors/skips) and frontend lint/typecheck/build; npm reported two vulnerabilities (one moderate, one high). Gitleaks was unavailable, so no clean secret-scan claim is made. The final report/log commit, final ZIP, and fresh-folder verification of that final ZIP remain unverified. Prior fresh-ext4 archive builds and runtime checks passed as described below. The Windows PowerShell setup-check completed with all listed checks `[OK]`, including Java 21 and API port 8081.
 
 ## Phase history and observed scope
 
@@ -26,9 +26,12 @@ The current backend supports tenant-scoped releases, authenticated CI evidence s
 | D5 local GitLab runtime/deduplication | **PASS** | User-provided PostgreSQL output showed push, merge-request, and pipeline receipts `PROCESSED`; repeat pipeline delivery deduplicated. |
 | D6 file-content review | **PASS** | Edited source and documentation files were read back successfully. This is a static content check only. |
 | D6 branch/status and `git diff --check` | **PASS** | WSL output showed `feature/d6-hardening`, the expected modified/untracked D6 files, and `DIFF_EXIT=0`. No `.env` appeared in the shown status output. |
-| D6 backend Maven `verify` | **PASS** | Fresh ZIP extraction on ext4: 33 tests, 0 failures, 0 errors, 0 skipped; Maven `BUILD SUCCESS`. |
+| D6 backend Maven verify | **PASS** | Fresh ZIP extraction on ext4: 33 tests, 0 failures, 0 errors, 0 skipped; Maven `BUILD SUCCESS`. |
 | D6 frontend `npm ci` and `npm run check` | **PASS WITH ADVISORY** | Fresh ZIP extraction: `npm ci` and lint/typecheck/build completed; Vite build succeeded. npm reported 2 vulnerabilities (1 moderate, 1 high); no forced fix was applied. |
 | D6 setup-check port behavior | **PASS** | Windows PowerShell output with `.env` set to `SERVER_PORT=8081` showed API port 8081 available. Node/npm, Docker Engine, `.env`, and all listed dependency ports also showed `[OK]`. |
+| Latest H0 backend rerun (Nov. 30) | **PASS** | User-provided WSL output: `mvn -B -f backend/pom.xml verify`; 33 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS`. |
+| Latest H0 frontend rerun (Nov. 30) | **PASS WITH ADVISORY** | User-provided WSL output: `npm ci && npm run check`; lint, typecheck, and Vite build succeeded. npm reported 2 vulnerabilities (1 moderate, 1 high), a deprecated eslint warning, and a Tailwind no-utility-classes warning. |
+| Latest H0 Gitleaks check | **UNVERIFIED** | User-provided output: `GITLEAKS=UNAVAILABLE`; no scan completed. |
 | D6 active Java prerequisite | **PASS** | PowerShell output showed Temurin `openjdk 21.0.13.1`, with `C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot\bin\java.exe` first in `where.exe java`. Java 17 remains installed behind it. |
 | D6 Java version parser compatibility | **PASS** | The pre-fix check falsely marked `openjdk 21...` missing. After the parser was fixed to recognize `openjdk` and `java` prefixes, the rerun reported `[OK] Java 21`. |
 | D6 post-fix Windows setup-check | **PASS** | User-provided PowerShell output showed every listed check `[OK]`, including API port 8081, and ended with `Setup check complete.` |
@@ -38,8 +41,8 @@ The current backend supports tenant-scoped releases, authenticated CI evidence s
 | D6 worker runtime startup | **PASS** | User-provided log reports a RabbitMQ connection and `Started WorkerApplication` with the process running. |
 | D6 dependency cleanup | **PASS** | For the ZIP runtime test, PostgreSQL, RabbitMQ, and RustFS became healthy, then `docker compose stop` and `docker compose ps` showed no containers. Volumes were not removed. |
 | D6 API/worker process cleanup | **PASS** | The ZIP test reported `API_FROM_ZIP=PASS` and `WORKER_FROM_ZIP=PASS`; afterward `APP_PROCESSES=STOPPED`. The earlier API PID 45728 was also stopped. |
-| Final `release-trace-dev.zip` | **PASS — PORTABLE WSL ZIP** | WSL reported `FINAL_ZIP_CHECK=PASS entries=127` and `FINAL_ZIP_EXTRACT=PASS` from a fresh ext4 folder. The earlier PowerShell `Compress-Archive` attempt failed portability; its exact command is retained below. The report-only final archive was regenerated and rechecked. |
-| Fresh-folder test from portable ZIP | **PASS** | In `/home/koorkon/releasetrace-final-zip.2a2OmO`, Maven passed 33/33 tests, frontend checks/build passed (with the npm advisory above), API/worker classpaths were confirmed in that copy, and readiness/liveness both returned HTTP 200 `UP`. The later report-only archive was separately extracted and path-checked. |
+| Portable ZIP from prior commit | **PASS — PRIOR VERSION ONLY** | WSL reported `FINAL_ZIP_CHECK=PASS entries=127` and `FINAL_ZIP_EXTRACT=PASS` from a fresh ext4 folder. It predates subsequent report/log changes and is not verified as the final package. |
+| Fresh-folder test from prior portable ZIP | **PASS — PRIOR VERSION ONLY** | In `/home/koorkon/releasetrace-final-zip.2a2OmO`, Maven passed 33/33 tests, frontend checks/build passed (with the npm advisory above), API/worker classpaths were confirmed in that copy, and readiness/liveness both returned HTTP 200 `UP`. Those checks predate later report/log changes. |
 | Remote GitHub Actions run | **UNVERIFIED / NOT RUN** | No push was made, by project rule. |
 | Push or merge during D6 | **PASS — NONE ISSUED** | No D6 push or merge was issued. Do not push or merge without approval. |
 
@@ -102,4 +105,8 @@ For the final fresh-folder test, extract `release-trace-dev.zip` into a new WSL 
 
 ## Final decision
 
-D6 final checkpoint is complete locally. The portable ZIP was rebuilt from committed `HEAD` and its 127 entries and fresh-ext4 extraction layout passed. Backend, frontend, and API/worker checks passed from a fresh, code-identical archive extraction; all test processes and Compose containers were stopped without deleting volumes. Gitleaks remains UNVERIFIED, npm reported 1 moderate and 1 high advisory, and no push or merge was made. This is a local D6 checkpoint, not a production-readiness or secret-scan PASS.
+D6 is **not at the final checkpoint yet**. The previously built portable ZIP and fresh-ext4 tests passed, but they predate the latest report/log edits. The agent-managed terminal and its WSL fallback failed to launch; since then, user-run WSL commands passed backend verification (33 tests, 0 failures/errors/skips), frontend lint/typecheck/build, and `git diff --check` (no findings). Gitleaks remains unavailable, and npm reported 1 moderate and 1 high vulnerability. The latest user-provided Git output showed `feature/d6-hardening` at `55cd7b3`, with the report modified and verification log untracked at that time. The final documentation commit, ZIP regeneration/metadata/exclusion checks, and fresh-folder verification of that final ZIP remain UNVERIFIED.
+
+See [VERIFICATION_LOG.md](VERIFICATION_LOG.md) for the evidence and outstanding checks.
+
+No push or D6 merge was made.
