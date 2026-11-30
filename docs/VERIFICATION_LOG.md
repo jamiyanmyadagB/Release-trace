@@ -95,3 +95,10 @@ Archive built from the merged `main` HEAD with `git archive --format=zip -o rele
 | Frontend install + checks from the extracted copy | **PASS** — `npm ci` (238 packages), lint + typecheck + `✓ built in 4.72s` |
 
 Exact archive size and SHA-256 are reported alongside the delivered file; they change with every commit, so they are not stored in this document.
+
+## Final state
+
+- 187 tracked files; archive built from `main` HEAD with `git archive` (no `.env`, `.git`, `.logs`, `node_modules`, `target`, `dist`).
+- After the clean-folder build above, only documentation changed (`.env.example`, `README.md`, `docs/ARCHITECTURE.md`, `docs/DEMO.md`, `docs/FINAL_REPORT.md`, `docs/SYLLABUS_MAPPING.md` — verifiable with `git diff --name-only <clean-folder-commit>..HEAD`). No application code, test, or build file changed, so the recorded build and test results still describe this archive.
+- Documentation now matches shipped behaviour: the workspace UI exists, the local API port is 8081, and `PUBLIC_RATE_LIMIT_PER_MINUTE` / `DEV_SAMPLE_EVENTS` are documented in `.env.example`.
+- Machine state after verification: no containers running (`docker ps -q | wc -l` → `0`); both Compose projects torn down, volumes retained.
