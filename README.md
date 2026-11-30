@@ -5,10 +5,10 @@ Release-Trace is a development project for collecting verifiable evidence about 
 ## Quickstart (Windows + VS Code)
 
 1. Install **Java 21**, **Node.js 20+**, Maven 3.9+, and Docker Desktop; start Docker Desktop and open this folder in VS Code.
-2. In PowerShell, run `Copy-Item .env.example .env`. If Jenkins owns port 8080, set `SERVER_PORT=8081` in `.env`; then run `./scripts/setup-check.ps1`.
+2. In PowerShell, run `Copy-Item .env.example .env` (it already sets `SERVER_PORT=8081`, because Jenkins or another tool often holds 8080; change it if you prefer 8080); then run `./scripts/setup-check.ps1`.
 3. Start local dependencies with `./scripts/start-dev.ps1` (PostgreSQL, RabbitMQ, and RustFS only).
 4. In one terminal, start the API with `mvn -Dstart-class=com.releasetrace.ReleaseTraceApplication -f backend/pom.xml spring-boot:run`; in a second, start the worker with `mvn -Dstart-class=com.releasetrace.worker.WorkerApplication -f backend/pom.xml spring-boot:run`.
-5. In another terminal, run `cd frontend; npm.cmd ci; npm.cmd run dev`. Open <http://localhost:5173>; check API health and Swagger UI at `http://localhost:<SERVER_PORT>/actuator/health` and `http://localhost:<SERVER_PORT>/swagger-ui.html` (default port: 8080). Vite's `/api` and `/actuator` proxies follow `SERVER_PORT` from the root `.env`. Stop app terminals with Ctrl+C, then run `./scripts/stop-dev.ps1` to stop dependencies.
+5. In another terminal, run `cd frontend; npm.cmd ci; npm.cmd run dev`. Open <http://localhost:5173>; check API health and Swagger UI at `http://localhost:<SERVER_PORT>/actuator/health` and `http://localhost:<SERVER_PORT>/swagger-ui.html` (the template sets `SERVER_PORT=8081`). Vite's `/api` and `/actuator` proxies follow `SERVER_PORT` from the root `.env`. Stop app terminals with Ctrl+C, then run `./scripts/stop-dev.ps1` to stop dependencies.
 
 The VS Code task **Start ALL** launches dependencies and the API, worker, and frontend in separate terminals. For a PowerShell policy that blocks `npm.ps1`, use `npm.cmd` as shown above. Do not store real credentials in `.env.example` or commit `.env`.
 
@@ -39,7 +39,7 @@ Stakeholders use the public React route `/feedback/{token}`. It retrieves the re
 
 Email delivery uses Spring Mail settings in the ignored `.env`: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `MAIL_FROM`. Set `APP_PUBLIC_URL` to the frontend origin recipients can reach; the local default is `http://localhost:5173`. With no SMTP host configured, the API records delivery as failed rather than claiming that a message was sent. Integration tests use a mocked mail sender; real SMTP delivery has not been verified.
 
-H1 currently supports only the manual ADMIN request endpoint; there is no release `COMPLETE` lifecycle event to trigger automatic requests. The React admin/dashboard and authentication screens remain unimplemented, so admins must use the API or Swagger UI. No Resend provider/worker or document/PDF generation has been added.
+H1 currently supports only the manual ADMIN request endpoint; there is no release `COMPLETE` lifecycle event to trigger automatic requests. The React workspace (dashboard, releases, evidence detail, feedback, email preview, team, audit, settings) and its sign-in screens are implemented; the same operations stay available through the API and Swagger UI. No Resend provider/worker or document/PDF generation has been added.
 
 ## Project map
 
@@ -47,6 +47,11 @@ H1 currently supports only the manual ADMIN request endpoint; there is no releas
 - `frontend/` — React 18, Vite, TypeScript, and Tailwind UI.
 - `infrastructure/` — local dependency Compose entrypoint and infrastructure notes.
 - `docker-compose.yml` — PostgreSQL 16, RabbitMQ 3.13, and RustFS for local development.
+- `docker-compose.full.yml` — the same dependencies plus containerized API, worker, and Nginx-served frontend.
+- `backend/Dockerfile`, `backend/Dockerfile.worker`, `frontend/Dockerfile` — multi-stage, non-root images.
+- `infra/monitoring/` — Prometheus scrape config and a provisioned Grafana dashboard.
+- `infra/terraform/`, `infra/helm/` — deployment definitions (validated by config review only; the CLIs are not installed here).
+- `Jenkinsfile` — pipeline stages for the same build, test, and package path as CI.
 - `scripts/` — PowerShell and shell setup/start/stop helpers.
 - `.vscode/` — recommended extensions, tasks, settings, and Java debug launches.
 - `.github/workflows/` — pull-request CI checks.
