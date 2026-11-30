@@ -1,6 +1,8 @@
 spring:
   config:
-    import: optional:file:./.env[.properties]
+    # The repository-root .env is loaded whether the process starts from the
+    # repo root, from backend/ (mvn spring-boot:run), or from a container build.
+    import: optional:file:./.env[.properties],optional:file:../.env[.properties]
   application:
     name: release-trace
   datasource:
@@ -34,11 +36,15 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       probes:
         enabled: true
+      show-details: never
+  metrics:
+    tags:
+      application: release-trace
 
 release-trace:
   jwt:
@@ -52,6 +58,14 @@ release-trace:
   webhook:
     github-secret: ${GITHUB_WEBHOOK_SECRET:}
     gitlab-token: ${GITLAB_WEBHOOK_TOKEN:}
+  security:
+    # Requests per minute per client address for each limited public endpoint
+    # (register, login, refresh, GitHub webhook, public feedback).
+    public-rate-limit-per-minute: ${PUBLIC_RATE_LIMIT_PER_MINUTE:20}
+  dev:
+    # Local-only helper endpoints. Default off; set DEV_SAMPLE_EVENTS=true to
+    # expose POST /api/v1/dev/sample-events/github for ADMIN sessions.
+    sample-events-enabled: ${DEV_SAMPLE_EVENTS:false}
 
 logging:
   level:

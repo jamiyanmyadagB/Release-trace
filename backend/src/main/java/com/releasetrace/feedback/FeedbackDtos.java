@@ -24,6 +24,9 @@ public final class FeedbackDtos {
     public record RequestBatchResult(String releaseId, int eligibleRecipients, int requested,
                                      int alreadyActive, int emailSent, int emailFailed) { }
 
+    public record EmailPreview(String releaseId, String stakeholderType, String recipientHint,
+                               String subject, String body, boolean notificationsEnabled) { }
+
     public record FeedbackSummary(BigDecimal averageRating, long responseCount,
                                   List<ReleaseRating> perRelease,
                                   List<CategoryCount> mostReportedCategories,
