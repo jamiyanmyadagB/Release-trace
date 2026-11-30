@@ -81,3 +81,17 @@ Earlier assessments recorded `GITLEAKS=UNAVAILABLE`. A first real scan found 11 
 | Real SMTP delivery | **UNVERIFIED** — no SMTP credentials; failures are recorded as `FAILED`, never faked as sent | configure `SMTP_*` and request feedback |
 | Prometheus/Grafana overlay data | **UNVERIFIED** — overlay validated, not launched with a scrape window | `docker compose -f docker-compose.full.yml -f docker-compose.monitoring.yml up -d` |
 | SLO measurements | **NOT MEASURED** — proposals only in `docs/MONITORING.md` | — |
+
+## Packaging — clean-folder verification
+
+Archive built from the merged `main` HEAD with `git archive --format=zip -o release-trace-dev.zip HEAD`, so only tracked files are included (no `.env`, no `.git`, no build output).
+
+| Check | Result |
+| --- | --- |
+| Extraction | **PASS** — 187 files extracted to a fresh temp folder outside the repository |
+| Required paths present | **PASS** — `.env.example`, `README.md`, `backend/pom.xml`, `frontend/package.json`, `docker-compose.full.yml`, `Jenkinsfile`, `docs/DEPLOYMENT.md`, `infra/terraform/main.tf`, `infra/helm/release-trace/Chart.yaml`, screenshots |
+| Forbidden paths absent | **PASS** — `.env`, `.git`, `node_modules`, `backend/target`, `frontend/dist`, `frontend/playwright-report` |
+| Backend build + tests from the extracted copy | **PASS** — `Tests run: 36, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (2:17 min) |
+| Frontend install + checks from the extracted copy | **PASS** — `npm ci` (238 packages), lint + typecheck + `✓ built in 4.72s` |
+
+Exact archive size and SHA-256 are reported alongside the delivered file; they change with every commit, so they are not stored in this document.
