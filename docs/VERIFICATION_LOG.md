@@ -54,3 +54,14 @@ The final report/log commit and ZIP generation metadata/exclusion checks remain 
 The authorized device status endpoint reported the Windows desktop `Koorkon` as `online`, and environment updates later reported the connection ready; device telemetry is unsupported and neither update repaired command-process creation. The exec runner continued to fail with HRESULT `0x80070020`. No system settings were changed.
 
 No git or packaging commands were executed by the agent in those failed attempts. Do not treat any missing output as a pass. Final report/log commit and rebuilding the ZIP from that commit remain pending; do not push or merge.
+
+
+## H1 feedback verification (user-provided WSL output, 2026-11-30)
+
+- Initial full backend verify: **FAIL**, 36 tests, 0 failures, 16 errors. Surefire identified Hibernate schema validation rejecting V6 `token_hash CHAR(64)` against the entity's expected `VARCHAR(64)`. The migration was corrected to `VARCHAR(64)` with the SHA-256 format constraint retained.
+- Next full backend verify: **FAIL**, 36 tests, 0 failures, 3 errors. The remaining errors came from the test ApplicationContext's Actuator mail health contributor when `JavaMailSender` was mocked. The feedback integration-test context now disables only `management.health.mail`; mail-send behavior remains mocked and asserted.
+- Targeted `mvn -B -f backend/pom.xml -Dtest=FeedbackIntegrationTests test`: **PASS**, 3 tests, 0 failures, 0 errors, 0 skipped; Maven `BUILD SUCCESS` (user-provided output finished at `2026-11-30T11:33:39Z`). The test checks the bracketed release identifier in the email subject and the plain identifier in its body.
+- Full `mvn -B -f backend/pom.xml verify`: **PASS**, 36 tests, 0 failures, 0 errors, 0 skipped; Maven `BUILD SUCCESS` (user-provided output finished at `2026-11-30T11:36:48Z`).
+- Frontend `npm run check`: user-provided output showed Vite production build success (`✓ built in 8.50s`) and returned to the shell prompt. The script is chained as lint, typecheck, then build, so reaching the build indicates the preceding commands completed; their individual output was not included in the pasted excerpt. No interactive browser test was provided.
+- The integration test uses a mocked mail sender. Real SMTP delivery, automatic feedback on a release `COMPLETE` lifecycle event, and an authenticated ADMIN dashboard/request UI remain unverified or unimplemented. No Resend worker/provider exists. Gitleaks remains UNVERIFIED as noted above.
+- No H1 commit, push, or merge was performed by the agent. The last user-provided Git state before H1 edits was `feature/h1-feedback` at `22101db`; the current branch/HEAD/working-tree cleanliness have not been freshly checked.

@@ -31,6 +31,16 @@ CI callers with a bearer JWT can append evidence only to a release already owned
 
 Webhook receipt alone is never evidence that a build or deployment passed. The worker currently validates queued JSON and marks receipts processed; provider webhook-to-release normalization remains separate from these authenticated evidence endpoints.
 
+## Stakeholder feedback (H1)
+
+An organization ADMIN can manually request feedback for a release with `POST /api/v1/releases/{releaseId}/feedback-requests`. The API targets notification-enabled stakeholder accounts in that release's organization. Organization-level feedback summaries are available at `GET /api/v1/feedback/summary`; release-specific summaries are available at `GET /api/v1/releases/{releaseId}/feedback`.
+
+Stakeholders use the public React route `/feedback/{token}`. It retrieves the release context and submits a rating (1–5), category, and optional comment through the token-scoped public API. Tokens are random URL-safe values; only SHA-256 hashes are stored. A token expires after 14 days and accepts at most one response. The public feedback endpoints are rate-limited per client address in each API process.
+
+Email delivery uses Spring Mail settings in the ignored `.env`: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `MAIL_FROM`. Set `APP_PUBLIC_URL` to the frontend origin recipients can reach; the local default is `http://localhost:5173`. With no SMTP host configured, the API records delivery as failed rather than claiming that a message was sent. Integration tests use a mocked mail sender; real SMTP delivery has not been verified.
+
+H1 currently supports only the manual ADMIN request endpoint; there is no release `COMPLETE` lifecycle event to trigger automatic requests. The React admin/dashboard and authentication screens remain unimplemented, so admins must use the API or Swagger UI. No Resend provider/worker or document/PDF generation has been added.
+
 ## Project map
 
 - `backend/` — Java 21 / Spring Boot modular monolith and worker entrypoint.
@@ -46,7 +56,6 @@ Webhook receipt alone is never evidence that a build or deployment passed. The w
 - [Architecture](docs/ARCHITECTURE.md)
 - [Your setup checklist](docs/YOUR_TURN.md)
 - [Five-minute demo](docs/DEMO.md)
-- [Project coverage map](docs/SYLLABUS_MAPPING.md) (provisional; no official course syllabus was supplied)
 - [D6 risk register](docs/D6_RISK_REGISTER.md)
 - [D6 final report](docs/FINAL_REPORT.md)
 
@@ -60,4 +69,4 @@ Webhook receipt alone is never evidence that a build or deployment passed. The w
 
 ## Current implementation status
 
-The D0–D5 work is locally merged into `main`; nothing has been pushed. D5 WSL Maven verification passed (33 tests, no skips), and a local RabbitMQ runtime check confirmed processing and duplicate-delivery deduplication for GitLab push, merge-request, and pipeline events. D6 hardening is in progress on `feature/d6-hardening`. The frontend is still a foundation placeholder. Stakeholder documents/email delivery and webhook-to-release normalization are not implemented; the worker currently validates queued JSON and marks receipts processed. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/YOUR_TURN.md`](docs/YOUR_TURN.md), and [`docs/DEMO.md`](docs/DEMO.md).
+D0–D5 are locally merged into `main`; no push was made. D6 hardening remains on its local feature branch, and H1 feedback work is in progress on `feature/h1-feedback`; H1 has not been merged or pushed. User-provided WSL output confirmed H1 backend verification with 36 tests, 0 failures, 0 errors, and 0 skips (`BUILD SUCCESS`). The frontend `npm run check` output reached a successful Vite production build; lint and typecheck are part of that chained script. The existing home screen remains a foundation placeholder, but the public feedback route is implemented. Gitleaks remains unverified because it was unavailable. npm previously reported one moderate and one high advisory; no forced fix was applied.

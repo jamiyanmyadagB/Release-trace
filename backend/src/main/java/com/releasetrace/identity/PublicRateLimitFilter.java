@@ -20,7 +20,10 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         if (isLimitedPublicEndpoint(request)) {
-            String key = request.getRemoteAddr() + ':' + request.getRequestURI();
+            String requestPath = request.getRequestURI();
+            String bucketPath = requestPath.startsWith("/api/v1/feedback/public/")
+                    ? "/api/v1/feedback/public" : requestPath;
+            String key = request.getRemoteAddr() + ':' + bucketPath;
             Bucket bucket = buckets.computeIfAbsent(key, ignored -> newBucket());
             if (!bucket.tryConsume(1)) {
                 response.setStatus(429);
@@ -34,10 +37,15 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
     }
 
     private boolean isLimitedPublicEndpoint(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        boolean publicFeedback = path.startsWith("/api/v1/feedback/public/")
+                && (HttpMethod.GET.matches(request.getMethod()) || HttpMethod.POST.matches(request.getMethod()));
+        if (publicFeedback) {
+            return true;
+        }
         if (!HttpMethod.POST.matches(request.getMethod())) {
             return false;
         }
-        String path = request.getRequestURI();
         return path.equals("/api/v1/auth/register")
                 || path.equals("/api/v1/auth/login")
                 || path.equals("/api/v1/auth/refresh")
