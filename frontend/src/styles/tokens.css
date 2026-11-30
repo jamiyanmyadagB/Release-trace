@@ -1,27 +1,105 @@
+/* Design tokens — the single source of truth for colour, type and shape.
+   Tailwind reads the same names from tailwind.config.ts. Nothing else in the
+   app may hard-code a colour. */
 @import '@fontsource/inter/400.css';
 @import '@fontsource/inter/500.css';
 @import '@fontsource/inter/600.css';
 @import '@fontsource/fraunces/400.css';
 @import '@fontsource/fraunces/500.css';
+@import '@fontsource/fraunces/600.css';
 
 :root {
   color-scheme: light;
-  --cream-50: #FBF7EE;
-  --cream-100: #F5EEDD;
-  --cream-200: #EADFC8;
-  --cream-300: #DCCDAE;
-  --ink-900: #12141C;
-  --ink-800: #1B1F2B;
-  --ink-600: #3A4152;
-  --ink-400: #6B7385;
-  --glass-light: rgba(255, 255, 255, 0.55);
-  --glass-ink: rgba(27, 31, 43, 0.55);
-  --glass-border: rgba(18, 20, 28, 0.08);
-  --glass-shadow: 0 18px 52px rgba(57, 48, 30, 0.09), 0 2px 8px rgba(57, 48, 30, 0.04);
+
+  /* 50% beige */
+  --beige-base: #F2E8D5;
+  --beige-grad-from: #F6EEDD;
+  --beige-grad-to: #EBDDC4;
+  --beige-soft: #FBF6EA;
+
+  /* 30% dark navy */
+  --navy: #14213D;
+  --navy-2: #1F2F57;
+  --navy-muted: #4A5878;
+
+  /* 20% accent */
+  --orchid: #7B3FC4;
+  --orchid-light: #B05BD0;
+  --rose: #E88DB5;
+
+  /* Status — always icon + text, never colour alone */
   --status-complete: #2F6B4F;
   --status-partial: #A8741A;
   --status-failed: #A23B3B;
-  --status-pending: #6B7385;
-  --font-ui: 'Inter', sans-serif;
-  --font-heading: 'Fraunces', serif;
+  --status-pending: #4A5878;
+  --status-collecting: #7B3FC4;
+
+  /* Semantic surfaces */
+  --surface-page: var(--beige-base);
+  --surface-soft: var(--beige-soft);
+  --surface-solid: #F7EFE0;
+  --text-strong: var(--navy);
+  --text-body: #24314F;
+  --text-muted: var(--navy-muted);
+  --line: rgba(20, 33, 61, 0.10);
+  --line-strong: rgba(20, 33, 61, 0.18);
+
+  /* Glass — floating cards only */
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-blur: 18px;
+  --glass-sat: 140%;
+  --glass-border: rgba(20, 33, 61, 0.10);
+  --glass-shadow: 0 8px 30px rgba(20, 33, 61, 0.10);
+  --card-radius: 20px;
+
+  /* Type: three sizes, plus display heading sizes */
+  --fs-sm: 12px;
+  --fs-md: 14px;
+  --fs-lg: 18px;
+  --fs-h1: clamp(30px, 3.4vw, 40px);
+  --fs-h2: 22px;
+  --fs-h3: 15px;
+  --font-heading: 'Fraunces', Georgia, serif;
+  --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+
+  /* 8px spacing scale */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --space-7: 56px;
+  --space-8: 64px;
+
+  /* Sidebar */
+  --sidebar-w: 232px;
+  --focus-ring: 0 0 0 2px var(--beige-soft), 0 0 0 4px var(--orchid);
+}
+
+/* Navy theme: navy background, beige text, same accents. */
+:root[data-theme='navy'] {
+  color-scheme: dark;
+  --surface-page: #0E1830;
+  --surface-soft: #16233E;
+  --surface-solid: #12203A;
+  --text-strong: #F4ECDC;
+  --text-body: #E4DACA;
+  --text-muted: #B4BED4;
+  --line: rgba(244, 236, 220, 0.14);
+  --line-strong: rgba(244, 236, 220, 0.26);
+
+  --glass-bg: rgba(31, 47, 87, 0.55);
+  --glass-border: rgba(244, 236, 220, 0.14);
+  --glass-shadow: 0 8px 30px rgba(0, 0, 0, 0.38);
+
+  --status-complete: #86C7A6;
+  --status-partial: #E8BC6B;
+  --status-failed: #EE9C9C;
+  --status-pending: #B4BED4;
+  --status-collecting: #C79BF0;
+
+  --orchid: #A46BE0;
+  --orchid-light: #C08BEB;
+  --focus-ring: 0 0 0 2px #16233E, 0 0 0 4px #C79BF0;
 }
