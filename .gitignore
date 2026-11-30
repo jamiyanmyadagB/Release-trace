@@ -5,7 +5,7 @@
 
 # Java / Maven
 backend/target/
-*.class
+*.class*
 *.log
 
 # Node / Vite
@@ -22,3 +22,17 @@ Thumbs.db
 
 # Local workspace artifacts
 /release-trace-dev.zip
+
+# AI agent/tool folders (keep off Git)
+.freebuff/
+.logs/
+/.ai/
+/.agent/
+/.agents/
+/.cursor/
+/.windsurf/
+/.claude/
+
+# Personal/internal markdown documentation (project-specific hand-off)
+docs/YOUR_TURN.md
+docs/VERIFICATION_LOG.md
