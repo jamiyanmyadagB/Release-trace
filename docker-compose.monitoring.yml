@@ -1,0 +1,42 @@
+name: release-trace-monitoring
+
+# Opt-in observability overlay. Start the full stack first, then:
+#   docker compose -f docker-compose.full.yml -f docker-compose.monitoring.yml up -d
+#   Prometheus: http://localhost:9090     Grafana: http://localhost:3001 (admin/admin)
+#
+# Grafana starts with a provisioned Prometheus datasource and the Release-Trace
+# dashboard, so `docker compose down -v` never discards hand-built panels.
+
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./infra/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    # No depends_on: this overlay is valid on its own and with either stack.
+    # Point the scrape target (infra/monitoring/prometheus/prometheus.yml) at
+    # whatever host actually serves /actuator/prometheus.
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  prometheus-data:
+  grafana-data:

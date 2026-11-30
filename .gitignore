@@ -23,3 +23,17 @@ Thumbs.db
 # Local workspace artifacts
 /.manus/
 /release-trace-dev.zip
+
+# Playwright
+frontend/playwright-report/
+frontend/test-results/
+frontend/playwright-screenshots/
+
+# Terraform state and local variables
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+.terraform/
+infra/terraform/**/.terraform/
+infra/terraform/**/terraform.tfvars
