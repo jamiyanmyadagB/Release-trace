@@ -80,7 +80,7 @@ Verified on this machine, 2026-11-30:
 
 - Backend `mvn -B -f backend/pom.xml verify` → 36 tests, 0 failures, 0 errors, **0 skipped** (Testcontainers now reaches Docker; see `backend/src/test/resources/docker-java.properties`).
 - Frontend `npm run check` → lint, typecheck and Vite production build all succeed.
-- Playwright E2E + visual suite (`npm run e2e`) → 11 tests pass, including screenshots at 375/768/1280px in both Cream and Ink themes (`docs/screenshots/`).
+- Playwright E2E + visual suite (`npm run e2e`) → 19 tests pass (6 functional, 12 visual screenshots across 9 screens at 375/768/1280px in Beige and Navy, plus the login and public feedback routes); screenshots in `docs/screenshots/ui-redesign/`.
 - Gitleaks (worktree and full history) → no leaks found.
 - API runtime: `/actuator/health/readiness` → `200 {"status":"UP"}` on port 8081; Flyway migrated to V6.
 - `docker compose config -q` passes for the dependency stack, the full stack, and both monitoring combinations; the frontend image builds.
