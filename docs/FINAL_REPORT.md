@@ -6,7 +6,7 @@
 
 D5 was locally squash-merged into `main` as `b1d2dfb` after the approved merge. In the WSL output supplied for D5, Maven reported **33 tests, 0 failures, 0 errors, 0 skipped**. The local GitLab runtime output showed push, merge-request, and pipeline webhook receipts processed, and the repeated pipeline delivery was deduplicated. Nothing was pushed.
 
-The current backend supports tenant-scoped releases, authenticated CI evidence submissions, signed/token-verified webhook intake, durable queuing, retry/dead-letter handling, and append-only evidence checksums/versioning. The React app remains a foundation placeholder. The worker validates queued JSON and marks webhook receipts processed; it does not map provider events into releases or normalized evidence. Artifact endpoints store manifests, not binaries. Stakeholder email and document/PDF generation are not implemented. See the [D6 risk register](D6_RISK_REGISTER.md) for the ten remaining risks.
+The current backend supports tenant-scoped releases, authenticated CI evidence submissions, signed/token-verified webhook intake, durable queuing, retry/dead-letter handling, and append-only evidence checksums/versioning. The React workspace is now implemented and verified (see the H2 completion section). The worker validates queued JSON and marks webhook receipts processed; it does not map provider events into releases or normalized evidence. Artifact endpoints store manifests, not binaries. Stakeholder email and document/PDF generation are not implemented. See the [D6 risk register](D6_RISK_REGISTER.md) for the ten remaining risks.
 
 ## D6 changes made
 
