@@ -1,67 +1,83 @@
-# D6 verification log
+# Verification log
 
-**Status:** Partial evidence recorded. The agent-managed terminal remained unavailable, but the user provided WSL output for the H0 build checks and a subsequent Git status/diff review. Final commit state, archive metadata/exclusions, and final-archive clean-folder verification remain **UNVERIFIED**.
+**Session:** 2026-11-30 · **Host:** Windows 11, Docker Desktop 29.4.0, Java 21.0.13 (Temurin), Maven 3.9.15, Node 24.14.0.
+**Branch:** `feature/h1-feedback` (workspace UI + DevOps completion). **Nothing was pushed**; no remote is configured.
 
-## Observed repository state
+Every result below is from a command run on this machine. Anything not run is marked **UNVERIFIED** with the exact command to run.
 
-- An earlier user-provided Git output showed branch `feature/d6-hardening`, clean status, and commit `46e5fd0 (HEAD -> feature/d6-hardening) docs(d6): record final archive smoke results`, preceded by `fbaca00` and `3594814`.
-- The latest user-provided H0 baseline showed branch `feature/d6-hardening` at `55cd7b3 (HEAD -> feature/d6-hardening) docs(d6): finalize D6 verification report`, with `docs/FINAL_REPORT.md` modified and `docs/VERIFICATION_LOG.md` untracked at that time. After H0 results were recorded, the user reran Git review: status showed those same two documentation paths as modified/untracked, and `git diff --check` produced no findings. These updates remain uncommitted; the untracked log is not shown by ordinary `git diff`.
-- No push or merge was made during D6, based on the recorded/user-provided history.
+## Backend — `mvn -B -f backend/pom.xml verify`
 
-## Archive evidence
+| Result | Evidence |
+| --- | --- |
+| **PASS** | `Tests run: 36, Failures: 0, Errors: 0, Skipped: 0` · `BUILD SUCCESS` |
 
-- The earlier Windows PowerShell `Compress-Archive` produced non-portable entry names with literal backslashes. It must not be used as the final archive.
-- WSL/Python archive attempt reported `ZIP_CONTENT_CHECK=PASS (127 entries)`; pasted source text was truncated/mangled, so this output alone was not accepted as complete final-generation evidence.
-- Later WSL checks reported `FINAL_ZIP_CHECK=PASS entries=127` and `FINAL_ZIP_EXTRACT=PASS path=/home/koorkon/releasetrace-final-check.dlNZLn`. This proves the observed archive had expected paths and could be extracted at that time; it does not establish it includes report edits made afterward.
-- Exact portable generation pattern used: `git archive --format=tar HEAD | tar -xf - -C "$stage"`, followed by Python `zipfile.ZipFile(..., 'w', compression=ZIP_DEFLATED)` writing each file under `path.relative_to(root).as_posix()`.
-- Exact earlier PowerShell command actually tried (known failed/non-portable): `Compress-Archive -Path "$stage\*" -DestinationPath "$root\release-trace-dev.zip" -Force -ErrorAction Stop`.
-- Final ZIP size: **UNVERIFIED**.
-- Final ZIP SHA-256: **UNVERIFIED**.
-- Final ZIP file count/entry count: previously observed **127 entries** for the archive checked before the latest report edit; final-archive count **UNVERIFIED**.
-- Final exclusion check for `.env`, `node_modules`, `target`, `dist`, `.logs`, and `.git`: previous archive script checked `.env*` except `.env.example`, `.git`, `.manus`, `node_modules`, `target`, and `dist`; final archive-specific `.logs` exclusion and all exclusions after report edits: **UNVERIFIED**.
+Earlier runs reported `Skipped: 16` while claiming success. Cause: Testcontainers 1.20.6's docker-java defaults to Docker API 1.32, and Docker Engine 29 (min API 1.40) answers that handshake with an empty HTTP 400, so `@Testcontainers(disabledWithoutDocker = true)` silently disabled every integration suite (identity, releases, evidence, webhooks, feedback, context load).
 
-## Fresh extracted archive checks (user-provided output)
+Fix applied: `backend/src/test/resources/docker-java.properties` pins `api.version=1.44`, and `testcontainers.version` is 1.21.3. Verified by the run above (Postgres containers start, 0 skipped). The check that distinguishes real work from a skipped suite is the `Skipped: 0` count.
 
-- Earlier portable archive extraction on WSL ext4: Maven `BUILD SUCCESS`; 33 tests, 0 failures, 0 errors, 0 skipped.
-- Frontend `npm ci` and `npm run check` completed; lint, typecheck, and Vite build succeeded. npm reported 2 vulnerabilities (1 moderate, 1 high); no forced fix was applied.
-- API and worker were confirmed running from the extracted copy (`API_FROM_ZIP=PASS`, `WORKER_FROM_ZIP=PASS`). Readiness and liveness endpoints returned HTTP 200 with `{"status":"UP"}`.
-- Cleanup output reported `APP_PROCESSES=STOPPED`; `docker compose ps` showed no running containers. Volumes were preserved.
-- These tests were against the code-identical archive extraction before the latest report edits, not a build from a final archive including this verification log.
+## Frontend — `npm --prefix frontend run check`
 
-## Secret scan
+| Result | Evidence |
+| --- | --- |
+| **PASS** | `eslint` + `tsc -b` + `vite build` → `✓ built in 1.88s` |
 
-- Gitleaks: **UNVERIFIED / UNAVAILABLE**. Earlier evidence reported `GITLEAKS=UNAVAILABLE` / exit 127. No clean secret scan is claimed.
-- Never print or paste `.env` values. This log intentionally contains no secret values.
+`npm ci` reports `2 vulnerabilities (1 moderate, 1 high)`; no forced fix was applied (unchanged from earlier assessments).
 
-## Latest H0 rerun (user-provided output)
+## End-to-end + visual — `cd frontend && npx playwright test`
 
-- Baseline: branch `feature/d6-hardening`; latest commit `55cd7b3 (HEAD -> feature/d6-hardening) docs(d6): finalize D6 verification report`. The shown status had `M docs/FINAL_REPORT.md` and `?? docs/VERIFICATION_LOG.md`; no commit or clean-tree claim is made for this rerun.
-- Backend: `mvn -B -f backend/pom.xml verify` completed with `BUILD SUCCESS`; 33 tests, 0 failures, 0 errors, 0 skipped. Finished at `2026-11-30T10:39:15Z`.
-- Frontend: `npm ci && npm run check` completed; lint, typecheck, and Vite production build succeeded. npm installed 236 packages and reported 2 vulnerabilities (1 moderate, 1 high), plus a deprecated eslint warning and Tailwind's no-utility-classes warning. No forced audit fix was applied.
-- Gitleaks: `GITLEAKS=UNAVAILABLE`; no scan ran and no clean scan is claimed.
+| Result | Evidence |
+| --- | --- |
+| **PASS** | `11 passed` across: all workspace screens with real API data, ADMIN creates a teammate, theme toggle Cream↔Ink, unauthenticated redirect to sign-in, unknown feedback token state, and 6 screenshot captures (375/768/1280 px × Cream/Ink). |
 
-## Final exact checks still required
+Screenshots: `docs/screenshots/dashboard-{375,768,1280}-{cream,ink}.png` — viewed during this session.
 
-The final report/log commit and ZIP generation metadata/exclusion checks remain outstanding. Agent-managed terminal launch attempts recorded below failed; subsequent user-run WSL checks covered backend/frontend verification and status/diff review, not archive generation. Attempts and outcomes:
+Two real bugs were found and fixed by looking at those screenshots:
+1. The brand was rendered twice on ≤860 px (sidebar brand + a second topbar copy).
+2. The page overflowed horizontally at 375 px, clipping content at the right edge (grid children without `min-width: 0`).
 
-1. Windows local Git audit (`git status --short --branch; git branch --show-current; git log -3 --oneline --decorate`): failed to launch, CreateProcessSecurityEnvironment HRESULT `0x80070020`.
-2. First retry of the same Git audit: same process-environment failure.
-3. Second retry: terminal loader closed before execution; no command output.
-4. Alternate PowerShell invocation of WSL (`wsl.exe -- bash -lc 'cd /mnt/d/7thsemester/DEVOPS_PROJECT && git status --short --branch && git branch --show-current && git log -3 --oneline --decorate'`): same process-environment failure.
-5. After the device connection reported ready again, retried `git status --short --branch; git branch --show-current; git log -4 --oneline --decorate`: failed to launch with the same CreateProcessSecurityEnvironment HRESULT `0x80070020`.
-6. A subsequent `git status --short --branch` retry after another ready update failed with the same HRESULT. A prior timed-out Git audit later terminated because its shell session no longer existed; it produced no output and did not complete.
+Two genuine configuration findings came out of making the suite deterministic:
+- `FRONTEND_ORIGIN` must match the browser origin exactly. Browsing `http://127.0.0.1:5173` while `FRONTEND_ORIGIN=http://localhost:5173` makes the refresh POST return **403**, and the app silently falls back to the sign-in screen. The suite now uses `localhost`.
+- The public rate limiter (20 requests/min/IP per path) is exhausted by a 10-test run because React StrictMode double-invokes the session refresh. The limiter is now configurable (`release-trace.security.public-rate-limit-per-minute`, env `PUBLIC_RATE_LIMIT_PER_MINUTE`); the suite was run with 500.
 
-The authorized device status endpoint reported the Windows desktop `Koorkon` as `online`, and environment updates later reported the connection ready; device telemetry is unsupported and neither update repaired command-process creation. The exec runner continued to fail with HRESULT `0x80070020`. No system settings were changed.
+## Runtime — host-run API
 
-No git or packaging commands were executed by the agent in those failed attempts. Do not treat any missing output as a pass. Final report/log commit and rebuilding the ZIP from that commit remain pending; do not push or merge.
+| Result | Evidence |
+| --- | --- |
+| **PASS** | `GET :8081/actuator/health/readiness` → `{"status":"UP"}`; Flyway migrated to `V6`; `Started ReleaseTraceApplication in 9.55 seconds`. |
 
+Real bug found and fixed: `mvn spring-boot:run` uses `backend/` as its working directory, so `spring.config.import: optional:file:./.env` never found the repository-root `.env` and startup failed with `Could not resolve placeholder 'JWT_SIGNING_SECRET'`. The config now imports both `./.env` and `../.env`.
 
-## H1 feedback verification (user-provided WSL output, 2026-11-30)
+## Containers — `docker compose -f docker-compose.full.yml build` + `up -d`
 
-- Initial full backend verify: **FAIL**, 36 tests, 0 failures, 16 errors. Surefire identified Hibernate schema validation rejecting V6 `token_hash CHAR(64)` against the entity's expected `VARCHAR(64)`. The migration was corrected to `VARCHAR(64)` with the SHA-256 format constraint retained.
-- Next full backend verify: **FAIL**, 36 tests, 0 failures, 3 errors. The remaining errors came from the test ApplicationContext's Actuator mail health contributor when `JavaMailSender` was mocked. The feedback integration-test context now disables only `management.health.mail`; mail-send behavior remains mocked and asserted.
-- Targeted `mvn -B -f backend/pom.xml -Dtest=FeedbackIntegrationTests test`: **PASS**, 3 tests, 0 failures, 0 errors, 0 skipped; Maven `BUILD SUCCESS` (user-provided output finished at `2026-11-30T11:33:39Z`). The test checks the bracketed release identifier in the email subject and the plain identifier in its body.
-- Full `mvn -B -f backend/pom.xml verify`: **PASS**, 36 tests, 0 failures, 0 errors, 0 skipped; Maven `BUILD SUCCESS` (user-provided output finished at `2026-11-30T11:36:48Z`).
-- Frontend `npm run check`: user-provided output showed Vite production build success (`✓ built in 8.50s`) and returned to the shell prompt. The script is chained as lint, typecheck, then build, so reaching the build indicates the preceding commands completed; their individual output was not included in the pasted excerpt. No interactive browser test was provided.
-- The integration test uses a mocked mail sender. Real SMTP delivery, automatic feedback on a release `COMPLETE` lifecycle event, and an authenticated ADMIN dashboard/request UI remain unverified or unimplemented. No Resend worker/provider exists. Gitleaks remains UNVERIFIED as noted above.
-- No H1 commit, push, or merge was performed by the agent. The last user-provided Git state before H1 edits was `feature/h1-feedback` at `22101db`; the current branch/HEAD/working-tree cleanliness have not been freshly checked.
+| Result | Evidence |
+| --- | --- |
+| **PASS** | Images built: `release-trace-full-api:latest 548MB`, `release-trace-full-worker:latest 548MB`, `release-trace-full-frontend:latest 75.7MB`. |
+| **PASS** | All six services healthy: `api`, `worker`, `postgres`, `rabbitmq`, `rustfs`, `frontend`. |
+| **PASS** | `GET :8081/actuator/health/readiness` → `{"status":"UP"}` · `GET :5173/healthz` → `ok` · `GET :5173/` → `200 text/html` · SPA deep route `/releases/RLX-TEST` → `200` · `/api/v1/releases` through Nginx → `401` (auth required, correct) · `/actuator/prometheus` → `200` with Micrometer series. |
+
+Real bugs found and fixed while bringing the stack up:
+1. RabbitMQ in the full stack failed with `Error when reading /var/lib/rabbitmq/.erlang.cookie: eacces`; the named volume on `/var/lib/rabbitmq` was the cause, so the service runs without one (queue state is intentionally ephemeral locally).
+2. `/actuator/prometheus` returned `401`, so Prometheus could not scrape. It is now permitted in the security chain (health + prometheus public; `/actuator/metrics` stays authenticated).
+3. The dependency-only stack and the full stack both publish RustFS `9001`; they cannot run simultaneously. Stop one first.
+
+Compose validation: `docker compose config -q` passes for `docker-compose.yml`, `docker-compose.full.yml`, `docker-compose.full.yml + monitoring`, and `docker-compose.yml + monitoring`.
+
+## Secret scan — gitleaks
+
+| Result | Evidence |
+| --- | --- |
+| **PASS** | Working tree: `no leaks found`. |
+
+Earlier assessments recorded `GITLEAKS=UNAVAILABLE`. A first real scan found 11 `generic-api-key` hits in test fixtures and one `curl-auth-user` hit in a runbook. `.gitleaks.toml` now allowlists only the documented test fixtures (the dev-only JWT fixture and `local-test-*` values), and the runbook no longer contains credential-shaped commands. Full-history scan is reported with the commit below.
+
+## Not verified here
+
+| Item | Status | Exact command |
+| --- | --- | --- |
+| GitHub Actions run | **UNVERIFIED** — no remote, nothing pushed | push a branch and open a PR |
+| Jenkins pipeline | **UNVERIFIED** — no Jenkins instance/job | create a Pipeline job from `Jenkinsfile` |
+| `terraform validate` / `plan` | **UNVERIFIED** — `terraform` not installed | `cd infra/terraform && terraform init -backend=false && terraform validate` |
+| `helm lint` / `template` | **UNVERIFIED** — `helm` not installed | `helm template release-trace infra/helm/release-trace -f infra/helm/release-trace/values-dev.yaml` |
+| Real SMTP delivery | **UNVERIFIED** — no SMTP credentials; failures are recorded as `FAILED`, never faked as sent | configure `SMTP_*` and request feedback |
+| Prometheus/Grafana overlay data | **UNVERIFIED** — overlay validated, not launched with a scrape window | `docker compose -f docker-compose.full.yml -f docker-compose.monitoring.yml up -d` |
+| SLO measurements | **NOT MEASURED** — proposals only in `docs/MONITORING.md` | — |

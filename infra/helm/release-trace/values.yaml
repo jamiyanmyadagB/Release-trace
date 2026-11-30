@@ -1,0 +1,63 @@
+# Default values. Secrets are supplied at install time:
+#   helm upgrade --install release-trace infra/helm/release-trace \
+#     --set secrets.jwtSigningSecret=... --set secrets.postgresPassword=...
+
+nameOverride: ""
+fullnameOverride: ""
+
+api:
+  image:
+    repository: ghcr.io/example/release-trace-api
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  replicas: 2
+  port: 8080
+  resources:
+    requests: { cpu: 200m, memory: 384Mi }
+    limits: { cpu: "1", memory: 768Mi }
+
+worker:
+  image:
+    repository: ghcr.io/example/release-trace-worker
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  replicas: 1
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+
+frontend:
+  enabled: true
+  image:
+    repository: ghcr.io/example/release-trace-frontend
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  replicas: 2
+  port: 80
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 128Mi }
+
+config:
+  databaseUrl: jdbc:postgresql://postgres:5432/releasetrace
+  rabbitmqHost: rabbitmq
+  rabbitmqPort: "5672"
+  frontendOrigin: http://localhost:5173
+  cookieSecure: "true"
+  devSampleEvents: "false"
+
+secrets:
+  # Provide with --set or --set-file. Never commit real values.
+  jwtSigningSecret: ""
+  postgresUsername: releasetrace
+  postgresPassword: ""
+  rabbitmqUsername: releasetrace
+  rabbitmqPassword: ""
+  githubWebhookSecret: ""
+  gitlabWebhookToken: ""
+
+ingress:
+  enabled: false
+  className: nginx
+  host: release-trace.local
+  tlsSecret: ""

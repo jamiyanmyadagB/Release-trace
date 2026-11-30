@@ -1,0 +1,24 @@
+# Dev overlay for a disposable local cluster. Secrets are still supplied at
+# install time with --set, e.g.
+#   helm template release-trace infra/helm/release-trace \
+#     -f infra/helm/release-trace/values-dev.yaml \
+#     --set secrets.jwtSigningSecret="$(openssl rand -base64 32)" \
+#     --set secrets.postgresPassword=devpassword \
+#     --set secrets.rabbitmqPassword=devpassword
+
+api:
+  replicas: 1
+worker:
+  replicas: 1
+frontend:
+  replicas: 1
+
+config:
+  frontendOrigin: http://localhost:5173
+  cookieSecure: "false"
+  devSampleEvents: "true"
+
+ingress:
+  enabled: true
+  className: nginx
+  host: release-trace.local

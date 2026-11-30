@@ -1,0 +1,19 @@
+# syntax=docker/dockerfile:1
+# Release-Trace worker image: identical build to the API image, but the
+# executable jar is packaged with the worker entrypoint and no web server.
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /build
+COPY pom.xml ./
+RUN mvn -B -q dependency:go-offline
+COPY src ./src
+RUN mvn -B -q -DskipTests -Dstart-class=com.releasetrace.worker.WorkerApplication package \
+    && cp target/*.jar /build/worker.jar
+
+FROM eclipse-temurin:21-jre-alpine
+RUN addgroup -S releasetrace && adduser -S -G releasetrace -h /app releasetrace
+WORKDIR /app
+COPY --from=build /build/worker.jar /app/worker.jar
+RUN chown -R releasetrace:releasetrace /app
+USER releasetrace
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+UseContainerSupport"
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/worker.jar"]

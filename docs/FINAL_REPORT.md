@@ -110,3 +110,15 @@ D6 is **not at the final checkpoint yet**. The previously built portable ZIP and
 See [VERIFICATION_LOG.md](VERIFICATION_LOG.md) for the evidence and outstanding checks.
 
 No push or D6 merge was made.
+
+## H2 completion — workspace UI and DevOps deliverables (2026-11-30)
+
+This supersedes the "not at the final checkpoint" decision above for the items listed here.
+
+- **Backend suite is genuinely green**: 36 tests, 0 failures, 0 errors, **0 skipped**. Integration suites now run because `backend/src/test/resources/docker-java.properties` pins `api.version=1.44` for docker-java against Docker Engine 29.
+- **Frontend**: all nine workspace screens implemented against real APIs with loading/empty/error states, a Cream/Ink theme toggle persisted per browser, reduced-motion support, and an ADMIN-only "Send sample GitHub event" control on Settings (localhost only, gated by `DEV_SAMPLE_EVENTS`). Missing workspace CSS was written from scratch (`frontend/src/styles/workspace.css`).
+- **E2E/visual**: Playwright suite, 11 passing tests, 6 screenshots in `docs/screenshots/`. Two real layout defects were found by reviewing those screenshots and fixed.
+- **DevOps**: multi-stage non-root images for API and worker (`backend/Dockerfile`, `Dockerfile.worker`), Nginx frontend image, `docker-compose.full.yml`, Prometheus/Grafana overlay with provisioned datasource and dashboard, `Jenkinsfile`, GitHub Actions job for Compose validation, modular Terraform (`infra/terraform/`), Helm chart (`infra/helm/release-trace/`), and the `DEPLOYMENT`, `MONITORING` and `TROUBLESHOOTING_RUNBOOK` docs.
+- **Containers verified**: all six services healthy; API readiness `UP`; frontend `/healthz` `ok`; SPA deep link 200; `/api` through Nginx 401 without a session; `/actuator/prometheus` 200 after fixing a `401` bug.
+- **Secrets**: gitleaks clean on the working tree; `.gitleaks.toml` allowlists only documented test fixtures.
+- **Still UNVERIFIED**: remote CI/Jenkins execution (nothing pushed), `terraform`/`helm` CLI checks (not installed), real SMTP delivery, and any measured SLO.

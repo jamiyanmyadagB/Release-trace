@@ -1,0 +1,122 @@
+name: release-trace-full
+
+# Full local stack: dependencies + API + worker + Nginx-served frontend.
+# Keep the dependency-only file (docker-compose.yml) for host-run development.
+#
+#   docker compose -f docker-compose.full.yml up -d --build
+#   open http://localhost:${FRONTEND_PORT:-5173}
+#
+# JWT_SIGNING_SECRET must be set for the API to start. The fallback below is a
+# local-only placeholder; replace it in .env for anything shared.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-releasetrace}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpassword}
+      POSTGRES_DB: ${POSTGRES_DB:-releasetrace}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-releasetrace}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-devpassword}
+    ports:
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    # No volume: the upstream image manages /var/lib/rabbitmq itself, and a
+    # root-owned named volume there makes the node fail with
+    # "Error when reading /var/lib/rabbitmq/.erlang.cookie: eacces".
+    # Queue state is intentionally ephemeral in local development.
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    command: ["/data"]
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-releasetrace}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-devpassword}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "${RUSTFS_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - rustfs-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health/ready >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        START_CLASS: com.releasetrace.ReleaseTraceApplication
+    environment:
+      SERVER_PORT: 8080
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-releasetrace}
+      POSTGRES_USER: ${POSTGRES_USER:-releasetrace}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpassword}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-releasetrace}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-devpassword}
+      JWT_SIGNING_SECRET: ${JWT_SIGNING_SECRET:-bG9jYWwtY29tcG9zZS1vbmx5LXNpZ25pbmcta2V5LTIwMjY=}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      GITLAB_WEBHOOK_TOKEN: ${GITLAB_WEBHOOK_TOKEN:-}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+      DEV_SAMPLE_EVENTS: ${DEV_SAMPLE_EVENTS:-false}
+    ports:
+      - "${API_PORT:-8081}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.worker
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-releasetrace}
+      POSTGRES_USER: ${POSTGRES_USER:-releasetrace}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpassword}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-releasetrace}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-devpassword}
+      JWT_SIGNING_SECRET: ${JWT_SIGNING_SECRET:-bG9jYWwtY29tcG9zZS1vbmx5LXNpZ25pbmcta2V5LTIwMjY=}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  rustfs-data:

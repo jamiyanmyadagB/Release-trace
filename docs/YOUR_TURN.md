@@ -1,5 +1,36 @@
 # Your turn: local setup and secrets
 
+## Status update — 2026-11-30 (workspace UI + DevOps deliverables)
+
+Everything below was run on this machine against the real stack; anything that could not run is labelled UNVERIFIED.
+
+**Verified here:**
+
+- `mvn -B -f backend/pom.xml verify` → 36 tests, 0 failures, 0 errors, **0 skipped**. Integration suites no longer silently skip: `backend/src/test/resources/docker-java.properties` pins `api.version=1.44` so docker-java can talk to Docker Engine 29 (which rejects its default 1.32 handshake with an empty HTTP 400).
+- `npm --prefix frontend run check` → lint + typecheck + Vite build.
+- Playwright: `cd frontend && npx playwright test` → 11 passing tests. Screenshots land in `docs/screenshots/` at 375/768/1280px in Cream and Ink.
+- Gitleaks over the working tree and history → no leaks.
+- API on 8081: `/actuator/health/readiness` = `{"status":"UP"}`, Flyway at V6.
+- `docker compose config -q` for the dependency stack, full stack, and monitoring overlay; frontend image builds.
+
+**UNVERIFIED here:** remote GitHub Actions/Jenkins runs (no remote is configured, nothing pushed), `terraform validate`/`terraform plan` and `helm template` (CLIs not installed), real SMTP delivery, and any multi-day SLO measurement.
+
+**Running the app for UI work:**
+
+```bash
+./scripts/start-dev.ps1
+mvn -Dstart-class=com.releasetrace.ReleaseTraceApplication -f backend/pom.xml spring-boot:run
+cd frontend && npm.cmd ci && npm.cmd run dev      # open http://localhost:5173
+```
+
+- Browse `http://localhost:5173`, **not** `http://127.0.0.1:5173`: `FRONTEND_ORIGIN` must match exactly or the refresh POST fails with 403 and the app falls back to sign-in.
+- A full Playwright run makes many `refresh` calls; raise `PUBLIC_RATE_LIMIT_PER_MINUTE` (default 20) for the API process when running the whole suite, e.g. `PUBLIC_RATE_LIMIT_PER_MINUTE=500 mvn ... spring-boot:run`.
+- `DEV_SAMPLE_EVENTS=true` adds an ADMIN-only "Send sample GitHub event" card on Settings (localhost only).
+
+**Container stack:** `docker compose -f docker-compose.full.yml up -d --build`, then <http://localhost:5173>. Monitoring: add `-f docker-compose.monitoring.yml` (Prometheus 9090, Grafana 3001). See `docs/DEPLOYMENT.md` and `docs/MONITORING.md`.
+
+---
+
 This is the handoff checklist for running the project on Windows with VS Code, Ubuntu/WSL2, and Docker Desktop. Start with the five-step [README quickstart](../README.md#quickstart-windows--vs-code). Do not commit `.env`, real credentials, webhook secrets, or generated access tokens.
 
 ## Before you start
@@ -76,7 +107,51 @@ For GitLab, set `GITLAB_WEBHOOK_TOKEN` locally and configure the same token in t
 
 The CI workflow is defined in `.github/workflows/ci.yml`. It runs Maven verification, frontend `npm ci` plus lint/typecheck/build, and Gitleaks. A green workflow file is not evidence that a remote GitHub run occurred. At this checkpoint nothing has been pushed.
 
+## UI redesign run note — branch audit unavailable (2026-11-30)
+
+The required read-only branch audit could not run because the agent-managed terminal failed to create a process on all three attempts (`CreateProcessSecurityEnvironment` HRESULT `0x80070020`). No Git command executed, no source files or Git refs were changed, and the current branch, working-tree cleanliness, and existence of `feature/ui-redesign` are **UNVERIFIED**. The UI redesign stopped at the audit step as instructed.
+
+### Baseline D6 report audit — UNVERIFIED
+
+The branch/status and D6 report-diff audit was attempted twice through WSL. Both terminal launches failed before executing Git with `CreateProcessSecurityEnvironment` HRESULT `0x80070020`; no switch, staging, commit, or push occurred.
+
+Exact command attempted:
+
+```text
+wsl.exe -e bash -lc "cd /mnt/d/7thsemester/DEVOPS_PROJECT && printf '\n=== STATUS ===\n' && git status --short --branch && printf '\n=== CURRENT BRANCH ===\n' && git branch --show-current && printf '\n=== BRANCHES ===\n' && git branch -vv && printf '\n=== RECENT COMMITS ===\n' && git log -4 --oneline --decorate && printf '\n=== D6 REPORT DIFF ===\n' && git diff -- docs/FINAL_REPORT.md docs/VERIFICATION_LOG.md && printf '\n=== HANDOFF DIFF ===\n' && git diff -- docs/YOUR_TURN.md"
+```
+
+Exact command attempted:
+
+```powershell
+Set-Location 'D:\7thsemester\DEVOPS_PROJECT'; Write-Output '=== STATUS ==='; git status --short --branch; Write-Output '=== CURRENT BRANCH ==='; git branch --show-current; Write-Output '=== TARGET BRANCH ==='; git branch --list feature/ui-redesign
+```
+
+## Baseline branch audit unavailable (2026-11-30)
+
+The requested live audit and check for pending D6 report edits were attempted twice through WSL, but the terminal launcher failed before executing Git on both attempts (`CreateProcessSecurityEnvironment` HRESULT `0x80070020`). Current branch/status, pending D6 report changes, and commit state are **UNVERIFIED**. No Git switch, staging, commit, or push was performed.
+
+Exact command attempted:
+
+```text
+wsl.exe -e bash -lc "cd /mnt/d/7thsemester/DEVOPS_PROJECT && printf '\n=== STATUS ===\n' && git status --short --branch && printf '\n=== CURRENT BRANCH ===\n' && git branch --show-current && printf '\n=== BRANCHES ===\n' && git branch -vv && printf '\n=== RECENT COMMITS ===\n' && git log -4 --oneline --decorate && printf '\n=== D6 REPORT DIFF ===\n' && git diff -- docs/FINAL_REPORT.md docs/VERIFICATION_LOG.md && printf '\n=== HANDOFF DIFF ===\n' && git diff -- docs/YOUR_TURN.md"
+```
+
 ## Windows, WSL, and Docker notes
+
+### Latest baseline branch audit — UNVERIFIED (2026-11-30)
+
+The requested live branch/status and D6 report audit was attempted twice through WSL. Both terminal launches failed before executing Git with `CreateProcessSecurityEnvironment` HRESULT `0x80070020`. Current branch/status, pending D6 report edits, and commit state remain **UNVERIFIED**; no switch, stage, commit, or push occurred.
+
+Exact command attempted:
+
+```text
+wsl.exe -e bash -lc "cd /mnt/d/7thsemester/DEVOPS_PROJECT && printf '\n=== STATUS ===\n' && git status --short --branch && printf '\n=== CURRENT BRANCH ===\n' && git branch --show-current && printf '\n=== BRANCHES ===\n' && git branch -vv && printf '\n=== RECENT COMMITS ===\n' && git log -4 --oneline --decorate && printf '\n=== D6 REPORT DIFF ===\n' && git diff -- docs/FINAL_REPORT.md docs/VERIFICATION_LOG.md && printf '\n=== HANDOFF DIFF ===\n' && git diff -- docs/YOUR_TURN.md"
+```
+
+- Open the same repository directory from WSL with `cd /mnt/d/7thsemester/DEVOPS_PROJECT`. Use a Linux filesystem copy (for example under `~/`) for Maven `target` builds if Windows-mounted filesystem permission errors occur.
+- In PowerShell, run `npm.cmd` rather than `npm` if execution policy blocks `npm.ps1`. The project does not require changing the machine-wide execution policy.
+- If Docker commands from WSL say permission denied, confirm Docker Desktop is running and that WSL integration is enabled for the Ubuntu distribution. Reopen the WSL shell after changing group or integration settings.
 
 - Open the same repository directory from WSL with `cd /mnt/d/7thsemester/DEVOPS_PROJECT`. Use a Linux filesystem copy (for example under `~/`) for Maven `target` builds if Windows-mounted filesystem permission errors occur.
 - In PowerShell, run `npm.cmd` rather than `npm` if execution policy blocks `npm.ps1`. The project does not require changing PowerShell’s machine-wide execution policy.
@@ -86,3 +161,14 @@ The CI workflow is defined in `.github/workflows/ci.yml`. It runs Maven verifica
 
 [1]: https://docs.mailtrap.io/email-sandbox/setup/sandbox-smtp-integration "Sandbox SMTP Integration"
 [2]: https://docs.mailtrap.io/email-sandbox/overview "Email Sandbox Overview"
+
+
+## Latest UI redesign audit attempt — UNVERIFIED (2026-11-30)
+
+After the desktop checkpoint reported the environment ready, one fresh Windows terminal attempt also failed before Git executed (`CreateProcessSecurityEnvironment` HRESULT `0x80070020`; terminal session environment unavailable). No Git command output was produced, and no branch switch, staging, commit, or push occurred. Current branch/status, existence of `feature/ui-redesign`, and pending D6 edits remain **UNVERIFIED**.
+
+Exact command attempted:
+
+```powershell
+git status --short --branch; git branch --show-current; git branch --list feature/d6-hardening feature/ui-redesign feature/h1-feedback; git log -4 --oneline --decorate; git diff --stat -- docs/FINAL_REPORT.md docs/VERIFICATION_LOG.md
+```

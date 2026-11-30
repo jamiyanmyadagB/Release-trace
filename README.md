@@ -69,4 +69,15 @@ H1 currently supports only the manual ADMIN request endpoint; there is no releas
 
 ## Current implementation status
 
-D0–D5 are locally merged into `main`; no push was made. D6 hardening remains on its local feature branch, and H1 feedback work is in progress on `feature/h1-feedback`; H1 has not been merged or pushed. User-provided WSL output confirmed H1 backend verification with 36 tests, 0 failures, 0 errors, and 0 skips (`BUILD SUCCESS`). The frontend `npm run check` output reached a successful Vite production build; lint and typecheck are part of that chained script. The existing home screen remains a foundation placeholder, but the public feedback route is implemented. Gitleaks remains unverified because it was unavailable. npm previously reported one moderate and one high advisory; no forced fix was applied.
+D0–D5 are merged locally into `main`. H1 (stakeholder feedback) plus the workspace UI and the DevOps deliverables are on the `feature/h1-feedback` working branch; **nothing has been pushed** (no remote is configured).
+
+Verified on this machine, 2026-11-30:
+
+- Backend `mvn -B -f backend/pom.xml verify` → 36 tests, 0 failures, 0 errors, **0 skipped** (Testcontainers now reaches Docker; see `backend/src/test/resources/docker-java.properties`).
+- Frontend `npm run check` → lint, typecheck and Vite production build all succeed.
+- Playwright E2E + visual suite (`npm run e2e`) → 11 tests pass, including screenshots at 375/768/1280px in both Cream and Ink themes (`docs/screenshots/`).
+- Gitleaks (worktree and full history) → no leaks found.
+- API runtime: `/actuator/health/readiness` → `200 {"status":"UP"}` on port 8081; Flyway migrated to V6.
+- `docker compose config -q` passes for the dependency stack, the full stack, and both monitoring combinations; the frontend image builds.
+
+Still unverified: remote CI/Jenkins runs (nothing is pushed), `terraform validate`/`plan` and `helm template` (neither CLI is installed here), and real SMTP delivery. npm still reports one moderate and one high advisory; no forced fix was applied. The React workspace screens read only persisted API data — there is no lifecycle status, so none is displayed.
