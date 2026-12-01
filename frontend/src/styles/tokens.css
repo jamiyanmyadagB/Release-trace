@@ -27,7 +27,8 @@
   --text-secondary: #4A5878;
   --text-muted: #6B7385;
   /* Glass */
-  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-intensity: 55;
+  --glass-bg: rgba(255, 255, 255, calc(var(--glass-intensity) / 100));
   --glass-border: rgba(20, 33, 61, 0.10);
   --glass-shadow: 0 8px 30px rgba(20, 33, 61, 0.10);
   --glass-blur: blur(18px) saturate(140%);
@@ -52,7 +53,7 @@
   --text-primary: #F2E8D5;
   --text-secondary: #B8C0D4;
   --text-muted: #8A93A8;
-  --glass-bg: rgba(31, 47, 87, 0.55);
+  --glass-bg: rgba(31, 47, 87, calc(var(--glass-intensity) / 100));
   --glass-border: rgba(242, 232, 213, 0.12);
 }
 
