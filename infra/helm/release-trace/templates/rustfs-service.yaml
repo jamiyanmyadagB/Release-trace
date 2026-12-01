@@ -1,0 +1,24 @@
+{{- $fullName := include "release-trace.fullname" . }}
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullName }}-rustfs
+  labels:
+    app.kubernetes.io/name: {{ include "release-trace.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/part-of: release-trace
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: {{ include "release-trace.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: api
+      protocol: TCP
+      port: {{ .Values.rustfs.apiPort }}
+      targetPort: {{ .Values.rustfs.apiPort }}
+    - name: console
+      protocol: TCP
+      port: {{ .Values.rustfs.consolePort }}
+      targetPort: {{ .Values.rustfs.consolePort }}
