@@ -1,0 +1,26 @@
+{{- $fullName := include "release-trace.fullname" . }}
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullName }}-api
+  labels:
+    app.kubernetes.io/name: {{ include "release-trace.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/part-of: release-trace
+spec:
+  type: {{ .Values.api.service.type }}
+  selector:
+    app.kubernetes.io/name: {{ include "release-trace.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: http
+      protocol: TCP
+      port: {{ .Values.api.service.port }}
+      targetPort: {{ .Values.api.service.port }}
+{{- if .Values.api.service.externalPort }}
+    - name: external
+      protocol: TCP
+      port: {{ .Values.api.service.externalPort }}
+      targetPort: {{ .Values.api.service.port }}
+{{- end }}
