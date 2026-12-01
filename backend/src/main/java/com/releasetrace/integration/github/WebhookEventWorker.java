@@ -14,10 +14,13 @@ import org.springframework.stereotype.Component;
 public class WebhookEventWorker {
     private final ObjectMapper objectMapper;
     private final WebhookEventRepository eventRepository;
+    private final WebhookReleaseAutomation automation;
 
-    public WebhookEventWorker(ObjectMapper objectMapper, WebhookEventRepository eventRepository) {
+    public WebhookEventWorker(ObjectMapper objectMapper, WebhookEventRepository eventRepository,
+                              WebhookReleaseAutomation automation) {
         this.objectMapper = objectMapper;
         this.eventRepository = eventRepository;
+        this.automation = automation;
     }
 
     @RabbitListener(queues = WebhookMessagingConfiguration.EVIDENCE_QUEUE,
@@ -39,5 +42,6 @@ public class WebhookEventWorker {
             throw new IllegalArgumentException("Webhook payload must be a JSON object");
         }
         eventRepository.markProcessed(eventId);
+        automation.handle(type, message.getBody());
     }
 }

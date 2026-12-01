@@ -1,0 +1,42 @@
+{{- $fullName := include "release-trace.fullname" . }}
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullName }}-config
+  labels:
+    app.kubernetes.io/name: {{ include "release-trace.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/part-of: release-trace
+data:
+  # Application configuration loaded at startup
+  application.yml: |
+    spring:
+      datasource:
+        url: jdbc:postgresql://{{ .Values.api.env.POSTGRES_HOST }}:{{ .Values.api.env.POSTGRES_PORT }}/{{ .Values.api.env.POSTGRES_DB }}
+        username: {{ .Values.api.env.POSTGRES_USER }}
+        password: {{ .Values.api.env.POSTGRES_PASSWORD }}
+      jpa:
+        hibernate:
+          ddl-auto: validate
+      rabbitmq:
+        host: {{ .Values.api.env.RABBITMQ_HOST }}
+        port: {{ .Values.api.env.RABBITMQ_PORT }}
+        username: {{ .Values.api.env.RABBITMQ_USER }}
+        password: {{ .Values.api.env.RABBITMQ_PASSWORD }}
+      rustfs:
+        endpoint: {{ .Values.api.env.RUSTFS_ENDPOINT }}
+        apiPort: {{ .Values.api.env.RUSTFS_API_PORT }}
+        consolePort: {{ .Values.api.env.RUSTFS_CONSOLE_PORT }}
+        accessKey: {{ .Values.api.env.RUSTFS_ACCESS_KEY }}
+        secretKey: {{ .Values.api.env.RUSTFS_SECRET_KEY }}
+      webhook:
+        githubSecret: "{{ .Values.api.env.GITHUB_WEBHOOK_SECRET }}"
+        gitlabToken: "{{ .Values.api.env.GITLAB_WEBHOOK_TOKEN }}"
+      mail:
+        host: {{ .Values.api.env.SMTPS_HOST }}
+        port: {{ .Values.api.env.SMTPS_PORT }}
+      jwt:
+        signingSecret: {{ .Values.api.env.JWT_SIGNING_SECRET }}
+  GITHUB_WEBHOOK_SECRET: "{{ .Values.api.env.GITHUB_WEBHOOK_SECRET }}"
+  GITLAB_WEBHOOK_TOKEN: "{{ .Values.api.env.GITLAB_WEBHOOK_TOKEN }}"
