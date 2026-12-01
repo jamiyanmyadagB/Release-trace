@@ -296,3 +296,15 @@ a { color: inherit; }
 .journey-step { padding: 6px 12px; border-radius: 99px; background: var(--beige-50); color: var(--text-muted); font-size: 10px; font-weight: 600; border: 1px solid var(--glass-border); }
 .journey-step.active { background: rgba(123,63,196,.12); color: var(--orchid); border-color: var(--orchid); }
 .journey-connector { flex: 1; height: 2px; background: linear-gradient(90deg, var(--orchid), var(--rose)); opacity: .4; }
+
+/* Icon-only theme toggle */
+.icon-toggle { display: grid; width: 34px; height: 34px; place-items: center; padding: 0; border: 1px solid var(--glass-border); border-radius: 10px; background: var(--glass-bg); color: var(--text-primary); cursor: pointer; font-size: 15px; line-height: 1; transition: transform var(--motion-fast) var(--motion-ease), background var(--motion-fast); }
+.icon-toggle:hover { transform: translateY(-1px); }
+.appearance-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+
+/* Full-screen canvas: gradient + orbs behind every route */
+html, body, #root { min-height: 100%; }
+body { min-height: 100vh; }
+.workspace-shell { min-height: 100vh; background: transparent; }
+.main-area { background: transparent; }
+.page-body { background: transparent; }
