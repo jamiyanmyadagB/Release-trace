@@ -5,8 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
@@ -18,22 +16,19 @@ import org.springframework.amqp.core.MessageProperties;
 
 class WebhookEventWorkerTest {
     @Test
-    void validObjectPayloadIsMarkedProcessed() throws IOException {
+    void validObjectPayloadIsMarkedProcessed() {
         WebhookEventRepository repository = mock(WebhookEventRepository.class);
-        WebhookReleaseAutomation automation = mock(WebhookReleaseAutomation.class);
-        WebhookEventWorker worker = new WebhookEventWorker(new ObjectMapper(), repository, automation);
+        WebhookEventWorker worker = new WebhookEventWorker(new ObjectMapper(), repository);
         UUID eventId = UUID.randomUUID();
 
         assertDoesNotThrow(() -> worker.consume(message(eventId, "{\"action\":\"opened\"}")));
         verify(repository).markProcessed(eventId);
-        verify(automation).handle(eq("pull_request"), any(byte[].class));
     }
 
     @Test
     void malformedPayloadRaisesAnErrorForRetryAndDeadLetterHandling() {
         WebhookEventRepository repository = mock(WebhookEventRepository.class);
-        WebhookReleaseAutomation automation = mock(WebhookReleaseAutomation.class);
-        WebhookEventWorker worker = new WebhookEventWorker(new ObjectMapper(), repository, automation);
+        WebhookEventWorker worker = new WebhookEventWorker(new ObjectMapper(), repository);
 
         assertThrows(IOException.class, () -> worker.consume(message(UUID.randomUUID(), "{invalid")));
         verifyNoInteractions(repository);

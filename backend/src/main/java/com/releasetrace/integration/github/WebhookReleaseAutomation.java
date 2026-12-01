@@ -19,9 +19,11 @@ import org.springframework.stereotype.Service;
  * Turns a verified GitHub push delivery into a release record and notifies
  * opted-in stakeholders.
  *
- * <p>The webhook payload carries no tenant identity, so this local deployment
- * resolves the default (first) organization. A production deployment would map
- * the repository owner to an organization instead.
+ * <p>The webhook payload carries no tenant identity, so the owning organization
+ * is resolved from the repository owner (GitHub {@code owner.login}, or the
+ * prefix of {@code full_name}) matched case-insensitively against organization
+ * names. A delivery whose owner does not resolve to exactly one organization is
+ * ignored, so a webhook can never create a release in another tenant.
  */
 @Service
 public class WebhookReleaseAutomation {
@@ -59,9 +61,13 @@ public class WebhookReleaseAutomation {
             log.warn("Push delivery skipped: repository or commit SHA is missing/invalid");
             return false;
         }
-        Organization organization = organizationRepository.findAll().stream().findFirst().orElse(null);
+        String owner = text(root.path("repository").path("owner").path("login"));
+        if (owner == null) {
+            owner = repository.contains("/") ? repository.substring(0, repository.indexOf('/')) : repository;
+        }
+        Organization organization = organizationRepository.findByNameIgnoreCase(owner).orElse(null);
         if (organization == null) {
-            log.warn("Push delivery skipped: no organization exists to own the release");
+            log.warn("Push delivery skipped: repository owner '{}' does not match any organization", owner);
             return false;
         }
         ReleaseService.CreateResult result = releaseService.create(organization.getId(),
