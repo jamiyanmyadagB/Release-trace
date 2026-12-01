@@ -79,12 +79,14 @@ public class FoundationSecurityConfiguration {
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(
                         (request, response, exception) -> response.sendError(401)))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/actuator/health", "/actuator/health/**", "/error",
-                                "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus",
+                                "/error", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout",
-                                "/api/v1/webhooks/github", "/api/v1/webhooks/gitlab").permitAll()
+                                "/api/v1/webhooks/github", "/api/v1/webhooks/gitlab",
+                                "/api/v1/feedback/public/*/response").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/feedback/public/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new PublicRateLimitFilter(), JwtAuthenticationFilter.class)
