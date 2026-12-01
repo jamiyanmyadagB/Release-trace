@@ -1,0 +1,67 @@
+{{- $fullName := include "release-trace.fullname" . }}
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullName }}-api
+  labels:
+    app.kubernetes.io/name: {{ include "release-trace.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/part-of: release-trace
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "release-trace.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "release-trace.name" . }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      {{- with .Values.hostNetwork }}
+      hostNetwork: true
+      {{- end }}
+      containers:
+        - name: api
+          image: "{{ .Values.api.image }}:{{ .Values.api.tag | default `latest` }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.api.service.port }}
+              protocol: TCP
+          env:
+            {{- range $key, $value := .Values.api.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          envFrom:
+            {{- if .Values.api.extraEnvFrom }}
+            {{- range .Values.api.extraEnvFrom }}
+            - configMapRef:
+                name: {{ .name }}
+              {{- end }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          # Liveness and readiness probes
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: {{ .Values.api.service.port }}
+            initialDelaySeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: {{ .Values.api.service.port }}
+            initialDelaySeconds: 15
+            timeoutSeconds: 5
+          # Startup probe for Spring Boot
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: {{ .Values.api.service.port }}
+            failureThreshold: 12
+            timeoutSeconds: 10

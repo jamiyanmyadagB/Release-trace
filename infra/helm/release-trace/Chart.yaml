@@ -1,0 +1,26 @@
+apiVersion: v2
+name: release-trace
+description: Release-Trace DevOps platform - multi-service application
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.19.0-0"
+
+# Maintainer information
+maintainer: "Release-Trace Team"
+keywords:
+  - release-trace
+  - devops
+  - docker
+  - kubernetes
+  - spring-boot
+  - react
+  - postgres
+  - rabbitmq
+  - rustfs
+home: "https://github.com/USER/RELEASATRACE"
+icon: "https://releasetrace.com/logo.svg"
+annotations:
+  # Release-Trace specific annotations
+  "release-trace.io/description": "Multi-service platform with PostgreSQL, RabbitMQ, and RustFS"
+  "release-trace.io/created-by": "Release Trace Capstone Project"
