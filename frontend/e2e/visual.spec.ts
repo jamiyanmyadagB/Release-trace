@@ -6,6 +6,7 @@ const outDir = path.join(process.cwd(), 'playwright-screenshots');
 test('capture dashboard at 375/768/1280 in both themes', async ({ page }) => {
   await page.goto('/');
   const email = page.locator('input[type="email"]');
+  await email.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => undefined);
   if (await email.isVisible().catch(() => false)) {
     await email.fill('demo@example.test');
     await page.locator('input[type="password"]').fill('DemoPass123!');
