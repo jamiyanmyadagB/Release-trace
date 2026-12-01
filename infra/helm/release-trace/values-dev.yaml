@@ -1,0 +1,40 @@
+# release-trace Helm chart - development values
+# Overrides the default values.yaml for local development
+
+# Disable certain resources for local Docker Desktop development
+postgresql:
+  enabled: false  # Use local Docker PostgreSQL instead
+
+rabbitmq:
+  enabled: false  # Use local Docker RabbitMQ instead
+
+rustfs:
+  enabled: false  # Use local Docker RustFS instead
+
+# Enable the application services but point to local Docker compose
+api:
+  enabled: true
+  env:
+    # Point to Docker Desktop host, not Kubernetes DNS
+    POSTGRES_HOST: "host.docker.internal"  # Docker Desktop Windows/Mac
+    # Alternatively for WSL2: "host-gateway"
+    RABBITMQ_HOST: "host.docker.internal"
+    RUSTFS_ENDPOINT: "http://host.docker.internal:9000"
+
+frontend:
+  enabled: true
+  env:
+    VITE_API_BASE_URL: "http://host.docker.internal:8081"
+    FRONTEND_ORIGIN: "http://localhost:5173"
+
+# Use host networking for local development
+hostNetwork: true
+
+# Simple resource requests for local development
+resources:
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+  requests:
+    cpu: "100m"
+    memory: "256Mi"

@@ -1,0 +1,102 @@
+# release-trace Helm chart default values
+# Defaults match the docker-compose.yml local development setup
+
+global:
+  imagePullPolicy: IfNotPresent
+
+# Service name configuration
+fullnameOverride: release-trace
+
+# === PostgreSQL Configuration ===
+postgresql:
+  enabled: true
+  auth:
+    username: "releasetrace"
+    password: "devpassword"
+    database: "releasetrace"
+  primary:
+    host: postgres
+    port: 5432
+    resources: {}
+    persistence:
+      enabled: true
+      size: 8Gi
+      storageClass: ""
+
+# === RabbitMQ Configuration ===
+rabbitmq:
+  enabled: true
+  auth:
+    username: "releasetrace"
+    password: "devpassword"
+  port: 5672
+  management:
+    enabled: true
+    port: 15672
+    resources: {}
+    persistence:
+      enabled: true
+      size: 2Gi
+      storageClass: ""
+
+# === RustFS (S3-compatible Object Storage) Configuration ===
+rustfs:
+  enabled: true
+  image: "rustfs/rustfs:1.0.7"
+  consolePort: 9001
+  apiPort: 9000
+  accessKey: "releasetrace"
+  secretKey: "devpassword"
+  bucket: "release-trace-documents"
+  endpoint: "http://rustfs:9000"
+
+# === Application Configuration ===
+api:
+  enabled: true
+  image: "release-trace-api"
+  tag: "latest"
+  service:
+    port: 8081
+    type: ClusterIP
+  env:
+    POSTGRES_HOST: "postgres"
+    POSTGRES_PORT: "5432"
+    POSTGRES_USER: "releasetrace"
+    POSTGRES_PASSWORD: "devpassword"
+    POSTGRES_DB: "releasetrace"
+    RABBITMQ_HOST: "rabbitmq"
+    RABBITMQ_PORT: "5672"
+    RABBITMQ_USER: "releasetrace"
+    RABBITMQ_PASSWORD: "devpassword"
+    RUSTFS_ENDPOINT: "http://rustfs:9000"
+    RUSTFS_API_PORT: "9000"
+    RUSTFS_CONSOLE_PORT: "9001"
+    RUSTFS_ACCESS_KEY: "releasetrace"
+    RUSTFS_SECRET_KEY: "devpassword"
+    JWT_SIGNING_SECRET: "bG9jYWwtY29tcG9zZS1vbmx5LXNpZ25pbmcta2V5LTIwMjY="
+    SMTPS_HOST: ""
+    SMTPS_PORT: "2525"
+    GITHUB_WEBHOOK_SECRET: "replace-with-local-secret"
+    GITLAB_WEBHOOK_TOKEN: "replace-with-local-token"
+
+# === Frontend Configuration ===
+frontend:
+  enabled: true
+  service:
+    port: 5173
+    type: ClusterIP
+  env:
+    VITE_API_BASE_URL: "http://localhost:8081"
+    FRONTEND_ORIGIN: "http://localhost:5173"
+
+# === Resource Controls ===
+resources: {}
+# We leave requests/limits empty for local development;
+# adjust for production as needed.
+
+# === Node Selector & Tolerations ===
+nodeSelector: {}
+tolerations: []
+
+# === Affinity ===
+affinity: {}
