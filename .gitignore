@@ -36,6 +36,11 @@ Thumbs.db
 # Personal/internal markdown documentation (project-specific hand-off)
 docs
 # Playwright artifacts
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+infra/terraform/crash.log
+
 frontend/playwright-screenshots/
 frontend/test-results/
 frontend/playwright-report/
