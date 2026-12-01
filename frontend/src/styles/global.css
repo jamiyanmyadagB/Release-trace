@@ -12,8 +12,13 @@ body {
 }
 body::before {
   position: fixed; z-index: -2; inset: 0; content: ''; pointer-events: none;
-  background: radial-gradient(ellipse at 8% 4%, rgba(232,141,181,.35), transparent 40%),
-              radial-gradient(ellipse at 96% 45%, rgba(123,63,196,.25), transparent 40%);
+  background: radial-gradient(ellipse at 8% 4%, rgba(232,141,181,.38), transparent 42%),
+              radial-gradient(ellipse at 96% 45%, rgba(123,63,196,.28), transparent 42%),
+              radial-gradient(ellipse at 50% 100%, rgba(246,238,221,.55), transparent 55%);
+}
+body::after {
+  position: fixed; z-index: -2; inset: 0; content: ''; pointer-events: none;
+  background: linear-gradient(135deg, rgba(255,255,255,.20), transparent 55%);
 }
 .orb { position: fixed; border-radius: 50%; filter: blur(90px); opacity: .55; pointer-events: none; z-index: -1;
   animation: drift 24s ease-in-out infinite;
@@ -35,8 +40,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 a { color: inherit; }
 .glass {
-  border: 1px solid var(--glass-border); background: var(--glass-bg);
-  box-shadow: var(--glass-shadow); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-card-border); background: var(--glass-bg);
+  box-shadow: var(--glass-inset), var(--glass-shadow); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
   border-radius: 20px;
 }
 .kicker { display: block; color: var(--text-muted); font-size: 9px; font-weight: 600; letter-spacing: .17em; text-transform: uppercase; }
