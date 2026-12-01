@@ -1,58 +1,152 @@
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import './styles/tokens.css';
 import './styles/motion.css';
 import './styles/global.css';
 
-function App() {
-  return (
-    <main className="app-shell">
-      <header className="topbar glass-card">
-        <a className="brand" href="/" aria-label="Release-Trace home">
-          <span className="brand-mark" aria-hidden="true">RT</span>
-          <span>
-            <span className="brand-name">Release-Trace</span>
-            <span className="brand-caption">Evidence, from commit to report</span>
-          </span>
-        </a>
-        <span className="environment-tag"><span className="status-dot" /> Development foundation</span>
-      </header>
+type User = { id: string; organizationId: string; fullName: string; email: string; role: string; stakeholderType: string | null; notificationsEnabled: boolean };
+type Session = { accessToken: string; tokenType: string; expiresInSeconds: number; user: User };
+type Release = { id: string; releaseId: string; organizationId: string; provider: string; repository: string; commitSha: string; pipelineId: string; createdAt: string };
+type EvidenceItem = { id: string; type: string; sha256Checksum: string; evidenceVersion: number; source: string; sourceIdentifier: string; collectedAt: string };
+type FeedbackSummary = { averageRating: number; responseCount: number; perRelease: { releaseId: string; averageRating: number; responseCount: number }[]; mostReportedCategories: { category: string; count: number }[]; latestComments: { releaseId: string; stakeholderType: string; rating: number; category: string; comment: string; answeredAt: string }[] };
+type Screen = 'dashboard' | 'releases' | 'feedback' | 'emails' | 'team' | 'audit' | 'settings';
 
-      <section className="hero" aria-labelledby="welcome-title">
-        <p className="eyebrow">Release intelligence</p>
-        <h1 id="welcome-title">Every release has a story.<br /><em>Keep its evidence together.</em></h1>
-        <p className="hero-copy">Release-Trace will connect delivery events, verified evidence, and stakeholder reports in one clear place.</p>
-      </section>
+let accessToken = '';
+async function api<T>(url: string, init: RequestInit = {}, auth = true): Promise<T> {
+  const headers = new Headers(init.headers); headers.set('Accept', 'application/json');
+  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (auth && accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  const response = await fetch(url, { ...init, headers, credentials: 'include' });
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null) as { message?: string; error?: string; detail?: string } | null;
+    throw new Error(problem?.detail ?? problem?.message ?? problem?.error ?? `Request failed (${response.status})`);
+  }
+  if (response.status === 204) return undefined as T;
+  const body = await response.text(); return (body ? JSON.parse(body) : undefined) as T;
+}
+const dateLabel = (date: string) => { const value = new Date(date); return Number.isNaN(value.getTime()) ? '—' : value.toLocaleString(); };
+const pretty = (text: string | null | undefined) => text ? text.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, part => part.toUpperCase()) : '—';
+const shortCommit = (sha: string) => sha.length > 12 ? `${sha.slice(0, 7)}…${sha.slice(-4)}` : sha;
+const navItems: { key: Screen; label: string; icon: string; admin?: boolean }[] = [
+  { key: 'dashboard', label: 'Overview', icon: '◫' }, { key: 'releases', label: 'Release ledger', icon: '↗' },
+  { key: 'feedback', label: 'Stakeholder feedback', icon: '◌' }, { key: 'emails', label: 'Email activity', icon: '✉', admin: true },
+  { key: 'team', label: 'Team & routing', icon: '◎' }, { key: 'audit', label: 'Audit trail', icon: '≋', admin: true },
+  { key: 'settings', label: 'Settings', icon: '⌘' },
+];
 
-      <section className="content-grid" aria-label="Release overview">
-        <article className="glass-card intro-card">
-          <div className="card-heading">
-            <div>
-              <p className="eyebrow">Workspace</p>
-              <h2>Your release ledger</h2>
-            </div>
-            <span className="status-chip status-pending"><span aria-hidden="true">◷</span> Awaiting data</span>
-          </div>
-          <div className="empty-state">
-            <span className="empty-orbit" aria-hidden="true"><span /></span>
-            <h3>No release events yet</h3>
-            <p>When a connected CI/CD pipeline reports an event, its release record and evidence will appear here. Nothing is shown until real data arrives.</p>
-          </div>
-        </article>
-
-        <aside className="glass-card side-card">
-          <p className="eyebrow">Foundation</p>
-          <h2>Built for traceability</h2>
-          <ul className="principles">
-            <li><span className="principle-mark">01</span><span>Evidence is sourced, hashed, and versioned.</span></li>
-            <li><span className="principle-mark">02</span><span>Missing information stays clearly unavailable.</span></li>
-            <li><span className="principle-mark">03</span><span>Reports are tailored to their audience.</span></li>
-          </ul>
-          <p className="foundation-note">D0 foundation screen · release features are not enabled yet.</p>
-        </aside>
-      </section>
-
-      <footer className="footer"><span>RELEASE-TRACE</span><span>Development workspace</span></footer>
-    </main>
-  );
+function PublicFeedback({ token }: { token: string }) {
+  const [item, setItem] = useState<{ releaseId: string | null; summary: string | null; expiresAt: string; state: string } | null>(null);
+  const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [rating, setRating] = useState(0);
+  const [category, setCategory] = useState('QUALITY'); const [comment, setComment] = useState(''); const [sent, setSent] = useState(false); const [busy, setBusy] = useState(false);
+  useEffect(() => { let active = true; api<{ releaseId: string | null; summary: string | null; expiresAt: string; state: string }>(`/api/v1/feedback/public/${encodeURIComponent(token)}`, {}, false).then(value => { if (active) setItem(value); }).catch(problem => { if (active) setError(problem instanceof Error ? problem.message : 'Feedback link unavailable.'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [token]);
+  async function submit(event: FormEvent) { event.preventDefault(); if (!rating) { setError('Choose a rating first.'); return; } setBusy(true); setError(''); try { await api(`/api/v1/feedback/public/${encodeURIComponent(token)}/response`, { method: 'POST', body: JSON.stringify({ rating, category, comment: comment.trim() || null }) }, false); setSent(true); } catch (problem) { setError(problem instanceof Error ? problem.message : 'Could not submit feedback.'); } finally { setBusy(false); } }
+  return <main className="public-feedback"><header className="public-top glass"><a className="brand" href="/"><span className="brand-mark">RT</span><span><b>Release-Trace</b><small>Evidence, from commit to report</small></span></a><span className="pill green">Stakeholder feedback</span></header><div className="public-grid"><div className="public-copy"><small className="kicker">YOUR PERSPECTIVE MATTERS</small><h1>Help us make<br /><em>the next release better.</em></h1><p>A few thoughtful answers help the team understand what worked and where delivery can improve.</p></div><section className="public-card glass" aria-live="polite">{loading ? <div className="loading">Loading your feedback link…</div> : error && !item ? <div className="error-box" role="alert">{error}</div> : sent || item?.state === 'ANSWERED' ? <div className="empty-state"><div className="orbit">✓</div><h2>Thank you.</h2><p>Your feedback is recorded. This one-time link can’t be used again.</p></div> : item?.state === 'EXPIRED' ? <div className="empty-state"><div className="orbit">×</div><h2>This link has expired.</h2><p>Please contact the release team if you still need to share feedback.</p></div> : item && <><small className="kicker">RELEASE {item.releaseId}</small><p className="public-summary">{item.summary}</p><form onSubmit={submit}><fieldset className="rating-field"><legend>How would you rate this release experience?</legend><p>Choose a score from 1 (needs work) to 5 (excellent).</p><div className="rating-row">{[1,2,3,4,5].map(number => <button key={number} type="button" className={rating === number ? 'chosen' : ''} aria-pressed={rating === number} onClick={() => setRating(number)}>{number}</button>)}</div><div className="scale-labels"><span>Needs work</span><span>Excellent</span></div></fieldset><label className="field">What area best describes your feedback?<select value={category} onChange={event => setCategory(event.target.value)}>{['QUALITY','COMMUNICATION','DELIVERY_SPEED','OTHER'].map(value => <option key={value} value={value}>{pretty(value)}</option>)}</select></label><label className="field">Anything else? <span className="muted">Optional</span><textarea rows={4} maxLength={1000} value={comment} onChange={event => setComment(event.target.value)} placeholder="Share a note with the team…" /></label>{error && <p className="error-text" role="alert">{error}</p>}<button className="primary-button full" disabled={busy}>{busy ? 'Submitting…' : 'Submit feedback'}</button><small className="muted">Your response is linked to this release. Never include passwords or private credentials.</small></form></>}</section></div><footer className="public-footer">RELEASE-TRACE <span>ONE-TIME FEEDBACK LINK</span></footer></main>;
 }
 
+function Login({ onSuccess }: { onSuccess: (session: Session) => void }) {
+  const [register, setRegister] = useState(false); const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
+  const [org, setOrg] = useState(''); const [name, setName] = useState(''); const [stakeholder, setStakeholder] = useState('DEVELOPER'); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  async function submit(event: FormEvent) { event.preventDefault(); setBusy(true); setError(''); try { const session = register ? await api<Session>('/api/v1/auth/register', { method: 'POST', body: JSON.stringify({ organizationName: org, fullName: name, email, password, stakeholderType: stakeholder }) }, false) : await api<Session>('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }, false); onSuccess(session); } catch (problem) { setError(problem instanceof Error ? problem.message : 'Sign in failed.'); } finally { setBusy(false); } }
+  return <main className="login-layout"><section className="login-intro"><a className="brand" href="/"><span className="brand-mark">RT</span><span><b>Release-Trace</b><small>Evidence, from commit to report</small></span></a><div><small className="kicker">RELEASE INTELLIGENCE</small><h1>Every release has a story.<br /><em>Keep its evidence together.</em></h1><p>Bring delivery records, evidence, and stakeholder feedback into one calm workspace.</p></div><small className="login-caption">PRIVATE WORKSPACE · TENANT-SCOPED RECORDS</small></section><section className="login-side"><div className="login-card glass"><small className="kicker">{register ? 'CREATE A WORKSPACE' : 'WELCOME BACK'}</small><h2>{register ? 'Start with clarity.' : 'Sign in to continue.'}</h2><p>{register ? 'Create an organization and your administrator account.' : 'Access your organization’s release evidence.'}</p><form onSubmit={submit}>{register && <><label className="field">Organization<input required maxLength={160} value={org} onChange={event => setOrg(event.target.value)} /></label><label className="field">Your name<input required maxLength={160} value={name} onChange={event => setName(event.target.value)} /></label></>}<label className="field">Email address<input type="email" required autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} /></label><label className="field">Password<input type="password" required minLength={register ? 12 : undefined} maxLength={128} autoComplete={register ? 'new-password' : 'current-password'} value={password} onChange={event => setPassword(event.target.value)} /></label>{register && <label className="field">Stakeholder type<select value={stakeholder} onChange={event => setStakeholder(event.target.value)}>{['DEVELOPER','TESTER','SECURITY','CLIENT','EXECUTIVE','LEGAL'].map(value => <option key={value} value={value}>{pretty(value)}</option>)}</select></label>}{error && <p className="error-text" role="alert">{error}</p>}<button className="primary-button full" disabled={busy}>{busy ? 'Please wait…' : register ? 'Create workspace' : 'Sign in'}</button></form><p className="switch-auth">{register ? 'Already registered?' : 'New to Release-Trace?'} <button className="link-button" type="button" onClick={() => { setRegister(!register); setError(''); }}>{register ? 'Sign in' : 'Create a workspace'}</button></p><small className="muted">Access tokens stay in memory; refresh uses an HttpOnly cookie.</small></div></section></main>;
+}
+
+function App() {
+  const [path, setPath] = useState(window.location.pathname); const [user, setUser] = useState<User | null>(null); const [loading, setLoading] = useState(true);
+  const [screen, setScreen] = useState<Screen>('dashboard'); const [releaseId, setReleaseId] = useState('');
+  const publicMatch = useMemo(() => path.match(/^\/feedback\/([^/]+)\/?$/), [path]);
+  useEffect(() => { const handle = () => setPath(window.location.pathname); window.addEventListener('popstate', handle); return () => window.removeEventListener('popstate', handle); }, []);
+  useEffect(() => { const detail = path.match(/^\/releases\/([^/]+)\/?$/); if (detail) { let id = detail[1]; try { id = decodeURIComponent(id); } catch { /* invalid path is handled by the API */ } setReleaseId(id); setScreen('releases'); return; } const known = navItems.find(item => path === `/${item.key}` || (item.key === 'feedback' && path === '/workspace/feedback')); if (known?.admin && !loading && user?.role !== 'ADMIN') { history.replaceState({}, '', '/dashboard'); setPath('/dashboard'); setScreen('dashboard'); return; } if (known) setScreen(known.key); else if (path === '/' || path === '') setScreen('dashboard'); }, [path, user?.role, loading]);
+  useEffect(() => { let active = true; api<Session>('/api/v1/auth/refresh', { method: 'POST' }, false).then(session => { if (active) { accessToken = session.accessToken; setUser(session.user); } }).catch(() => { accessToken = ''; }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, []);
+  function navigate(next: string) { history.pushState({}, '', next); setPath(next); }
+  if (publicMatch) { let token = publicMatch[1]; try { token = decodeURIComponent(token); } catch { /* handled as invalid by API */ } return <PublicFeedback token={token} />; }
+  if (loading) return <main className="session-state"><span className="spinner" />Restoring your session…</main>;
+  if (!user) return <Login onSuccess={session => { accessToken = session.accessToken; setUser(session.user); navigate('/dashboard'); }} />;
+  async function logout() { try { await api('/api/v1/auth/logout', { method: 'POST' }, false); } catch { /* clear local session on network failure */ } accessToken = ''; setUser(null); navigate('/'); }
+  return <Workspace user={user} path={path} screen={screen} setScreen={next => { setScreen(next); navigate(next === 'feedback' ? '/workspace/feedback' : `/${next}`); }} releaseId={releaseId} openRelease={id => { setReleaseId(id); setScreen('releases'); navigate(`/releases/${encodeURIComponent(id)}`); }} onLogout={() => void logout()} onUserUpdated={setUser} />;
+}
+
+function Workspace({ user, path, screen, setScreen, releaseId, openRelease, onLogout, onUserUpdated }: { user: User; path: string; screen: Screen; setScreen: (screen: Screen) => void; releaseId: string; openRelease: (id: string) => void; onLogout: () => void; onUserUpdated: (user: User) => void }) {
+  const routeMatch = path.match(/^\/releases\/([^/]+)\/?$/); let routeRelease = routeMatch?.[1] ?? releaseId; if (routeMatch) { try { routeRelease = decodeURIComponent(routeRelease); } catch { routeRelease = ''; } }
+  const admin = user.role === 'ADMIN';
+  const [theme, setTheme] = useState<string>(() => { try { return localStorage.getItem('rt:theme') || 'light'; } catch { return 'light'; } });
+  useEffect(() => { document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light'); try { localStorage.setItem('rt:theme', theme); } catch { /* ignore */ } }, [theme]);
+  useEffect(() => { const handler = () => { document.querySelectorAll('.orb').forEach(el => (el as HTMLElement).style.animationPlayState = document.hidden ? 'paused' : 'running'); }; document.addEventListener('visibilitychange', handler); return () => document.removeEventListener('visibilitychange', handler); }, []);
+  return <div className="workspace-shell"><div className="orb rose" aria-hidden="true" /><div className="orb orchid" aria-hidden="true" /><aside className="sidebar"><a className="brand sidebar-brand" href="/dashboard"><span className="brand-mark">RT</span><span><b>Release-Trace</b><small>Evidence workspace</small></span></a><div className="workspace-identity"><span className="user-monogram">{user.fullName.slice(0,1).toUpperCase()}</span><span><b>{user.fullName}</b><small>{pretty(user.role)} workspace</small></span><span className="chevron">⌄</span></div><p className="nav-label">WORKSPACE</p><nav aria-label="Main navigation">{navItems.filter(item => !item.admin || admin).map(item => <button key={item.key} className={`nav-link${screen === item.key ? ' active' : ''}`} type="button" onClick={() => setScreen(item.key)}><span>{item.icon}</span>{item.label}{item.key === 'releases' && <span className="nav-arrow">→</span>}</button>)}</nav><div className="sidebar-bottom"><span className="secure-label"><i />Authenticated session</span><button className="nav-link" type="button" onClick={onLogout}><span>⇥</span>Sign out</button><small>RELEASE-TRACE · LOCAL</small></div></aside><main className="main-area"><header className="workspace-bar"><div className="crumb"><span>Workspace</span><span>/</span><b>{path.startsWith('/releases/') ? 'Release detail' : pretty(screen)}</b></div><div className="bar-user"><button type="button" className="secondary-button" aria-label="Toggle theme" onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? 'Light' : 'Navy'} theme</button><i />{user.fullName}<button type="button" className="user-monogram small" aria-label="Open settings" onClick={() => setScreen('settings')}>{user.fullName.slice(0,1).toUpperCase()}</button></div></header><div className="page-body" key={path.startsWith('/releases/') ? `release-${routeRelease}` : screen}>{screen === 'dashboard' && <Dashboard onOpen={openRelease} onAll={() => setScreen('releases')} />}{screen === 'releases' && (path.startsWith('/releases/') && routeRelease ? <ReleaseDetail id={routeRelease} onBack={() => setScreen('releases')} /> : <ReleaseLedger onOpen={openRelease} />)}{screen === 'feedback' && <FeedbackScreen role={user.role} />}{screen === 'emails' && <UnavailableScreen eyebrow="DELIVERY ACTIVITY" title="Email activity" detail="A tenant-scoped delivery-history and message-preview endpoint is not available in this checkout yet. No delivery metrics are fabricated." />}{screen === 'team' && <TeamScreen user={user} onUserUpdated={onUserUpdated} />}{screen === 'audit' && <UnavailableScreen eyebrow="WORKSPACE HISTORY" title="Audit trail" detail="A tenant-scoped audit-events endpoint is not available in this checkout yet. Global webhook receipts are not shown as tenant events." />}{screen === 'settings' && <SettingsScreen user={user} />}</div><footer className="main-footer"><span>Release-Trace</span><span>Real records · organization-scoped</span></footer></main></div>;
+}
+
+function Header({ kicker, title, subtitle, action }: { kicker: string; title: string; subtitle: string; action?: ReactNode }) { return <div className="page-heading"><div><small className="kicker">{kicker}</small><h1>{title}</h1><p>{subtitle}</p></div>{action && <div>{action}</div>}</div>; }
+function Busy() { return <div className="state-panel" role="status"><span className="spinner" />Loading real workspace data…</div>; }
+function ErrorPanel({ message, retry }: { message: string; retry: () => void }) { return <div className="error-panel" role="alert"><span><b>Could not load this screen.</b><small>{message}</small></span><button className="secondary-button" type="button" onClick={retry}>Retry</button></div>; }
+function Empty({ title, text }: { title: string; text: string }) { return <div className="empty-state"><span className="orbit">◇</span><h3>{title}</h3><p>{text}</p></div>; }
+function Stat({ label, value, note, icon }: { label: string; value: string | number; note: string; icon: string }) { return <article className="stat-card glass"><div><span>{label}</span><i>{icon}</i></div><strong>{value}</strong><small>{note}</small></article>; }
+
+function Dashboard({ onOpen, onAll }: { onOpen: (id: string) => void; onAll: () => void }) {
+  const [data, setData] = useState<Release[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [retry, setRetry] = useState(0);
+  useEffect(() => { let active = true; setLoading(true); setError(''); api<Release[]>('/api/v1/releases').then(rows => { if (active) setData(rows); }).catch(problem => { if (active) setError(problem instanceof Error ? problem.message : 'Release records are unavailable.'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [retry]);
+  const repos = new Set(data.map(item => item.repository)).size;
+  return <><Header kicker="YOUR WORKSPACE" title="The release signal." subtitle="A clear view of the release records visible to your organization." action={<button className="secondary-button" onClick={onAll}>View release ledger <span>↗</span></button>} />{error && <ErrorPanel message={error} retry={() => setRetry(value => value + 1)} />}{loading ? <Busy /> : error ? <Empty title="Release overview unavailable" text="The live API request failed, so counts and empty-state claims are withheld." /> : <><div className="stat-grid"><Stat label="Release records" value={data.length} note="Latest records visible to this workspace" icon="↗" /><Stat label="Repositories" value={repos} note="Distinct repositories in this view" icon="◇" /><Stat label="Evidence status" value="Unavailable" note="Evidence reads are not exposed by this API yet" icon="#" /><Stat label="Feedback" value="Unavailable" note="No summary shown until a live endpoint responds" icon="◌" /></div><section className="panel glass"><div className="panel-heading"><div><small className="kicker">RELEASE LEDGER</small><h2>Recently recorded</h2></div><button className="link-button" type="button" onClick={onAll}>All releases →</button></div>{data.length ? <ReleaseTable releases={data.slice(0,6)} onOpen={onOpen} /> : <Empty title="No release records yet" text="A release will appear after a real authenticated record is created. No sample data is displayed." />}</section><p className="source-note"><span /> Counts are derived from live API responses; missing lifecycle/evidence data remains unavailable.</p></>}</>;
+}
+function ReleaseTable({ releases, onOpen }: { releases: Release[]; onOpen: (id: string) => void }) { return <div className="table-scroller"><table className="release-table"><thead><tr><th>Release</th><th>Repository</th><th>Provider</th><th>Commit</th><th>Recorded</th><th /></tr></thead><tbody>{releases.map(item => <tr key={item.id}><td><button className="table-link" type="button" onClick={() => onOpen(item.releaseId)}>{item.releaseId}</button></td><td>{item.repository}</td><td><span className="provider-badge">{item.provider.replace(/[-_]/g, ' ')}</span></td><td><code>{shortCommit(item.commitSha)}</code></td><td>{dateLabel(item.createdAt)}</td><td><button className="round-arrow" type="button" aria-label={`Open ${item.releaseId}`} onClick={() => onOpen(item.releaseId)}>↗</button></td></tr>)}</tbody></table></div>; }
+function ReleaseLedger({ onOpen }: { onOpen: (id: string) => void }) { const [items,setItems]=useState<Release[]>([]);const [busy,setBusy]=useState(true);const [error,setError]=useState('');const [retry,setRetry]=useState(0);useEffect(()=>{let alive=true;setBusy(true);setError('');api<Release[]>('/api/v1/releases').then(value=>{if(alive)setItems(value);}).catch(problem=>{if(alive)setError(problem instanceof Error?problem.message:'Unable to load releases.');}).finally(()=>{if(alive)setBusy(false);});return()=>{alive=false;};},[retry]);return <><Header kicker="RELEASE LEDGER" title="Recorded releases." subtitle="Records are shown only for your authenticated organization." />{error&&<ErrorPanel message={error} retry={()=>setRetry(value=>value+1)}/ >}{busy?<Busy/>:error?<Empty title="Release ledger unavailable" text="The live request failed; no empty-ledger claim is shown."/>:items.length?<section className="panel glass"><ReleaseTable releases={items} onOpen={onOpen}/></section>:<Empty title="The ledger is empty" text="No release records are available for this organization yet."/>}</>; }
+function ReleaseDetail({ id, onBack }: { id: string; onBack: () => void }) {
+  const [release, setRelease] = useState<Release | null>(null);
+  const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [evidenceBusy, setEvidenceBusy] = useState(true);
+  const [error, setError] = useState('');
+  const [evidenceError, setEvidenceError] = useState('');
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setBusy(true); setEvidenceBusy(true); setError(''); setEvidenceError('');
+    api<Release>(`/api/v1/releases/${encodeURIComponent(id)}`).then(value => { if (alive) setRelease(value); }).catch(problem => { if (alive) setError(problem instanceof Error ? problem.message : 'Release detail unavailable.'); }).finally(() => { if (alive) setBusy(false); });
+    api<EvidenceItem[]>(`/api/v1/releases/${encodeURIComponent(id)}/evidence`).then(value => { if (alive) setEvidence(value); }).catch(problem => { if (alive) setEvidenceError(problem instanceof Error ? problem.message : 'Evidence is unavailable.'); }).finally(() => { if (alive) setEvidenceBusy(false); });
+    return () => { alive = false; };
+  }, [id, retry]);
+  return <><button className="back-link" type="button" onClick={onBack}>← Release ledger</button>{error && <ErrorPanel message={error} retry={() => setRetry(value => value + 1)} />}{busy ? <Busy /> : release && <><Header kicker="RELEASE RECORD" title={release.releaseId} subtitle={`${release.repository} · ${release.provider.replace(/[-_]/g, ' ')}`} /><section className="detail-grid"><article className="panel glass"><small className="kicker">RECORDED METADATA</small><h2>Release facts</h2><dl className="facts"><div><dt>Repository</dt><dd>{release.repository}</dd></div><div><dt>Provider</dt><dd>{release.provider}</dd></div><div><dt>Commit SHA</dt><dd><code className="break">{release.commitSha}</code></dd></div><div><dt>Pipeline ID</dt><dd>{release.pipelineId}</dd></div><div><dt>Recorded at</dt><dd>{dateLabel(release.createdAt)}</dd></div></dl><p className="source-note">This schema has no release lifecycle status, so none is inferred.</p></article><article className="panel glass"><small className="kicker">EVIDENCE CHAIN</small><h2>Evidence items</h2>{evidenceError && <ErrorPanel message={evidenceError} retry={() => setRetry(value => value + 1)} />}{evidenceBusy ? <Busy /> : evidence.length ? <div className="evidence-list">{evidence.map(item => <div className="evidence-entry" key={item.id}><div className="evidence-top"><b>{pretty(item.type)}</b><span className="provider-badge">Version {item.evidenceVersion}</span></div><p>{item.source} · {item.sourceIdentifier}</p><small>SHA-256 {shortCommit(item.sha256Checksum)} · {dateLabel(item.collectedAt)}</small></div>)}</div> : !evidenceError && <Empty title="No evidence recorded" text="This release has no evidence items yet. Evidence will appear here after an authenticated ingestion succeeds." />}</article></section></>}</>;
+}
+function FeedbackScreen({ role }: { role: string }) { const [data,setData]=useState<FeedbackSummary|null>(null);const [busy,setBusy]=useState(role==='ADMIN');const [error,setError]=useState('');const [retry,setRetry]=useState(0);useEffect(()=>{if(role!=='ADMIN'){setBusy(false);return;}let alive=true;setBusy(true);api<FeedbackSummary>('/api/v1/feedback/summary').then(value=>{if(alive)setData(value);}).catch(problem=>{if(alive)setError(problem instanceof Error?problem.message:'Feedback summary unavailable.');}).finally(()=>{if(alive)setBusy(false);});return()=>{alive=false;};},[role,retry]);if(role!=='ADMIN')return <><Header kicker="STAKEHOLDER VOICE" title="Feedback." subtitle="Organization feedback is available to administrators."/><Empty title="Admin access required" text="Your role cannot view organization-wide feedback summaries."/></>;return <><Header kicker="STAKEHOLDER VOICE" title="Feedback, from the people who ship." subtitle="Real answers from one-time stakeholder feedback links."/>{error&&<ErrorPanel message={error} retry={()=>setRetry(value=>value+1)}/ >}{busy?<Busy/>:data&&<><div className="stat-grid"><Stat label="Average rating" value={data.responseCount?`${data.averageRating.toFixed(1)} / 5`:'—'} note={data.responseCount?`${data.responseCount} real responses`:'No responses recorded'} icon="◌"/><Stat label="Responses" value={data.responseCount} note="Completed one-time links" icon="↙"/><Stat label="Releases with feedback" value={data.perRelease.length} note="Distinct release records" icon="↗"/><Stat label="Reported categories" value={data.mostReportedCategories.length} note="Categories in answered feedback" icon="⌁"/></div><section className="panel glass"><div className="panel-heading"><div><small className="kicker">RESPONSE BY RELEASE</small><h2>Ratings</h2></div></div>{data.perRelease.length?data.perRelease.map(row=><div className="simple-row" key={row.releaseId}><b>{row.releaseId}</b><span>{row.averageRating.toFixed(1)} / 5</span><span>{row.responseCount} responses</span></div>):<Empty title="No feedback responses yet" text="Completed stakeholder responses will appear here."/>}</section></>}</>; }
+function TeamScreenLegacy({ user, onUserUpdated }: { user: User; onUserUpdated: (user: User) => void }) { const [items,setItems]=useState<User[]>([]);const [busy,setBusy]=useState(true);const [error,setError]=useState('');const [retry,setRetry]=useState(0);useEffect(()=>{let alive=true;setBusy(true);setError('');api<User[]>('/api/v1/users').then(value=>{if(alive)setItems(value);}).catch(problem=>{if(alive)setError(problem instanceof Error?problem.message:'Team list unavailable.');}).finally(()=>{if(alive)setBusy(false);});return()=>{alive=false;};},[retry]);const refresh=()=>{const current=items.find(member=>member.id===user.id);if(current)onUserUpdated(current);setRetry(value=>value+1);};return <><Header kicker="PEOPLE & ROUTING" title="The people behind delivery." subtitle={`Tenant-scoped team records for ${user.fullName}.`} action={<button className="secondary-button" type="button" onClick={refresh}>Refresh team ↻</button>}/>{error&&<ErrorPanel message={error} retry={()=>setRetry(value=>value+1)}/ >}{busy?<Busy/>:error?<Empty title="Team list unavailable" text="The live request failed; no empty-team claim is shown."/>:items.length?<section className="panel glass"><div className="team-list">{items.map(member=><div className="team-member" key={member.id}><span className="user-monogram">{member.fullName.slice(0,1).toUpperCase()}</span><div><b>{member.fullName}</b><small>{member.email}</small></div><span className="role-badge">{pretty(member.role)}</span><span className="stake-badge">{pretty(member.stakeholderType)}</span><span className="route-state">{member.notificationsEnabled?'Routed':'Muted'}</span></div>)}</div><p className="source-note">Notification updates are not exposed by the current API; routing is displayed read-only.</p></section>:<Empty title="No team members found" text="No users are visible in this organization."/>}</>; }
+function SettingsScreen({ user }: { user: User }) { const key=`rt:appearance:${user.id}`;const [density,setDensity]=useState(()=>{try{return localStorage.getItem(key)==='compact'?'compact':'comfortable';}catch{return 'comfortable';}});return <><Header kicker="WORKSPACE PREFERENCES" title="Settings, kept safe." subtitle="Personal appearance preferences are stored in this browser; credentials stay in deployment configuration."/><section className="panel glass"><small className="kicker">APPEARANCE</small><h2>Your reading comfort</h2><p className="panel-copy">This preference is local to your account on this browser. It contains no credentials and does not alter release data.</p><div className="density-row"><button className={density==='comfortable'?'selected':''} aria-pressed={density==='comfortable'} onClick={()=>{setDensity('comfortable');try{localStorage.setItem(key,'comfortable');}catch{/* browser storage unavailable */}}}>Comfortable <small>More breathing room</small></button><button className={density==='compact'?'selected':''} aria-pressed={density==='compact'} onClick={()=>{setDensity('compact');try{localStorage.setItem(key,'compact');}catch{/* browser storage unavailable */}}}>Compact <small>More on each screen</small></button></div></section><section className="panel glass"><small className="kicker">INTEGRATIONS</small><h2>Secret-safe configuration</h2><p className="panel-copy">This checkout has no read-only integration status endpoint. Secrets are never shown or stored in browser state. Manage credentials in the local deployment environment.</p><div className="secret-note"><span>••••••••••••••••</span><b>Values intentionally unavailable</b></div></section><section className="panel glass account-panel"><div><small className="kicker">ACCOUNT</small><h2>{user.fullName}</h2><p>{user.email} · {pretty(user.role)}</p></div><span className="role-badge">Organization scoped</span></section></>; }
+function UnavailableScreen({ eyebrow, title, detail }: { eyebrow: string; title: string; detail: string }) { return <><Header kicker={eyebrow} title={title} subtitle={detail}/><Empty title="Live data endpoint unavailable" text="This view is intentionally not populated with mock data. It will show real records once the tenant-scoped backend route is available."/></>; }
+
 export default App;
+function TeamScreen({ user, onUserUpdated }: { user: User; onUserUpdated: (user: User) => void }) {
+  const [items, setItems] = useState<User[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [updating, setUpdating] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  const isAdmin = user.role === 'ADMIN';
+  useEffect(() => {
+    let alive = true;
+    setBusy(true); setError('');
+    api<User[]>('/api/v1/users').then(value => { if (alive) setItems(value); })
+      .catch(problem => { if (alive) setError(problem instanceof Error ? problem.message : 'Team list unavailable.'); })
+      .finally(() => { if (alive) setBusy(false); });
+    return () => { alive = false; };
+  }, [retry]);
+  const refresh = () => setRetry(value => value + 1);
+  function toggleRouting(member: User) {
+    setUpdating(member.id); setActionError('');
+    api<User>(`/api/v1/users/${encodeURIComponent(member.id)}/notifications`, {
+        method: 'PATCH', body: JSON.stringify({ enabled: !member.notificationsEnabled }),
+      }).then(updated => {
+      setItems(current => current.map(item => item.id === updated.id ? updated : item));
+      if (updated.id === user.id) onUserUpdated(updated);
+    }).catch(problem => {
+      setActionError(problem instanceof Error ? problem.message : 'Notification preference could not be updated.');
+    }).finally(() => setUpdating(null));
+  }
+  return <><Header kicker="PEOPLE & ROUTING" title="The people behind delivery." subtitle={`Tenant-scoped team records for ${user.fullName}.`} action={<button className="secondary-button" type="button" onClick={refresh}>Refresh team ↻</button>} />
+    {error && <ErrorPanel message={error} retry={refresh} />}
+    {actionError && <p className="error-text" role="alert">Notification update failed: {actionError}</p>}
+    {busy ? <Busy /> : error ? <Empty title="Team list unavailable" text="The live request failed; no empty-team claim is shown." /> : items.length ? <section className="panel glass"><div className="team-list">{items.map(member => <div className="team-member" key={member.id}>
+      <span className="user-monogram">{member.fullName.slice(0, 1).toUpperCase()}</span><div><b>{member.fullName}</b><small>{member.email}</small></div>
+      <span className="role-badge">{pretty(member.role)}</span><span className="stake-badge">{pretty(member.stakeholderType)}</span>
+      {isAdmin ? <button className="route-state route-toggle" type="button" disabled={updating === member.id} aria-pressed={member.notificationsEnabled} onClick={() => toggleRouting(member)}>{updating === member.id ? 'Saving…' : member.notificationsEnabled ? 'Routed · mute' : 'Muted · enable'}</button> : <span className="route-state">{member.notificationsEnabled ? 'Routed' : 'Muted'}</span>}
+    </div>)}</div><p className="source-note">Routing preferences are saved through the authenticated, organization-scoped API. Only administrators can change them.</p></section> : <Empty title="No team members found" text="No users are visible in this organization." />}
+  </>;
+}
+// Retain the prior implementation for comparison; Workspace renders the interactive version above.
+export { TeamScreenLegacy };
