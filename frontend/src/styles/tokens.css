@@ -27,11 +27,13 @@
   --text-secondary: #4A5878;
   --text-muted: #6B7385;
   /* Glass */
-  --glass-intensity: 55;
+  --glass-intensity: 50;
   --glass-bg: rgba(255, 255, 255, calc(var(--glass-intensity) / 100));
-  --glass-border: rgba(20, 33, 61, 0.10);
-  --glass-shadow: 0 8px 30px rgba(20, 33, 61, 0.10);
-  --glass-blur: blur(18px) saturate(140%);
+  --glass-border: rgba(20, 33, 61, 0.12);
+  --glass-card-border: rgba(255, 255, 255, 0.65);
+  --glass-shadow: 0 12px 32px rgba(20, 33, 61, 0.08);
+  --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --glass-blur: blur(20px) saturate(150%);
   /* Status */
   --status-complete: #2F6B4F;
   --status-partial: #A8741A;
@@ -54,7 +56,9 @@
   --text-secondary: #B8C0D4;
   --text-muted: #8A93A8;
   --glass-bg: rgba(31, 47, 87, calc(var(--glass-intensity) / 100));
-  --glass-border: rgba(242, 232, 213, 0.12);
+  --glass-border: rgba(242, 232, 213, 0.14);
+  --glass-card-border: rgba(242, 232, 213, 0.16);
+  --glass-inset: inset 0 1px 0 rgba(242, 232, 213, 0.10);
 }
 
 [data-reduce-motion="true"] * {
