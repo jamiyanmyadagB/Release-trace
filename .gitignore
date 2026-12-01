@@ -36,5 +36,8 @@ Thumbs.db
 /.manus/
 
 # Personal/internal markdown documentation (project-specific hand-off)
-docs/YOUR_TURN.md
-docs/VERIFICATION_LOG.md
+docs
+# Playwright artifacts
+frontend/playwright-screenshots/
+frontend/test-results/
+frontend/playwright-report/
