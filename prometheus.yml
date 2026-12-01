@@ -1,0 +1,41 @@
+# Prometheus scrape configuration for the Release-Trace monitoring overlay.
+#
+# Targets that are down do NOT stop Prometheus from starting; they simply show
+# as "DOWN" on the /targets page until the process is reachable.
+#
+# The backend runs on the host (see README / docker-compose.yml), not as a
+# Compose service, so it is reached through host.docker.internal:8081.
+# /actuator/prometheus must be exposed by the backend to return metrics.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    stack: release-trace-local
+
+scrape_configs:
+  # Prometheus scraping itself, as requested.
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Release-Trace Spring Boot API (host process on SERVER_PORT, default 8081).
+  # Optional at runtime: no failure if the API is not running yet.
+  - job_name: release-trace-api
+    metrics_path: /actuator/prometheus
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["host.docker.internal:8081"]
+        labels:
+          service: release-trace-api
+          environment: local
+
+  # PostgreSQL via postgres_exporter (Compose service on the shared network).
+  # Optional at runtime: no failure if the exporter is not running yet.
+  - job_name: postgres
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+        labels:
+          service: postgres
+          environment: local
