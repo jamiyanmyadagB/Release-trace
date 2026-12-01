@@ -29,7 +29,15 @@ CI callers with a bearer JWT can append evidence only to a release already owned
 - `POST /api/v1/releases/{releaseId}/evidence/junit` accepts a JUnit XML report inside a JSON request, rejects DTD/external entities, and stores its summary and exact-report SHA-256.
 - `POST /api/v1/releases/{releaseId}/evidence/artifacts` records an artifact manifest (name, media type, size, and SHA-256). It does not upload the artifact binary to RustFS.
 
-Webhook receipt alone is never evidence that a build or deployment passed. The worker currently validates queued JSON and marks receipts processed; provider webhook-to-release normalization remains separate from these authenticated evidence endpoints.
+Webhook receipt alone is never evidence that a build or deployment passed. The worker currently validates queued JSON and marks receipts processed; provider webhook-to-release normalization runs in the API when a signed webhook is accepted.
+
+## Feedback, email activity and audit API (D6)
+
+- `POST /api/v1/feedback/requests` (ADMIN) creates a one-time, expiring feedback link for a release and emails it to the chosen stakeholder. Only the SHA-256 hash of the token is stored.
+- `GET /api/v1/feedback/public/{token}` and `POST /api/v1/feedback/public/{token}/response` are unauthenticated, single-use, and reject expired links (410) or reuse (409).
+- `GET /api/v1/feedback/summary` (ADMIN) returns the organization-scoped average rating, per-release ratings, reported categories, and latest comments.
+- `GET /api/v1/admin/emails` (ADMIN) returns the real delivery attempts recorded for this organization.
+- `GET /api/v1/audit` (ADMIN) returns tenant-scoped audit events written on release creation, feedback answers, and routing changes.
 
 ## Project map
 
@@ -60,4 +68,4 @@ Webhook receipt alone is never evidence that a build or deployment passed. The w
 
 ## Current implementation status
 
-The D0–D5 work is locally merged into `main`; nothing has been pushed. D5 WSL Maven verification passed (33 tests, no skips), and a local RabbitMQ runtime check confirmed processing and duplicate-delivery deduplication for GitLab push, merge-request, and pipeline events. D6 hardening is in progress on `feature/d6-hardening`. The frontend is still a foundation placeholder. Stakeholder documents/email delivery and webhook-to-release normalization are not implemented; the worker currently validates queued JSON and marks receipts processed. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/YOUR_TURN.md`](docs/YOUR_TURN.md), and [`docs/DEMO.md`](docs/DEMO.md).
+The D0–D6 work is locally committed on `feature/frontend-ui-redesign`; nothing has been pushed. The frontend is a working glass UI with a responsive sidebar, Ctrl+K search, dark/light themes, release detail tabs, and live feedback, email-activity, and audit screens. Maven runs 40 tests (14 Testcontainers tests skipped when Docker is unavailable); Playwright runs 4 end-to-end checks at 375/768/1280 in both themes. Terraform `validate`/`plan` and Helm `template` pass. Signed GitHub pushes create a tenant-scoped release, feedback links are single-use, and audit events are recorded; email delivery was verified against a local Mailpit sandbox. The worker entrypoint still needs more Windows paging file than this machine has, so webhook normalization runs synchronously in the API. Real Gmail delivery needs your own SMTP credentials. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/YOUR_TURN.md`](docs/YOUR_TURN.md), and [`docs/DEMO.md`](docs/DEMO.md).
