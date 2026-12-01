@@ -13,6 +13,9 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+    # V6 existed in an earlier checkout that is no longer in this tree; ignore the
+    # applied-but-missing record while still applying newer migrations (V7+).
+    ignore-migration-patterns: "*:missing"
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
@@ -23,6 +26,7 @@ spring:
     port: ${SMTP_PORT:587}
     username: ${SMTP_USERNAME:}
     password: ${SMTP_PASSWORD:}
+    from: ${MAIL_FROM:release-trace@example.test}
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
@@ -34,7 +38,11 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        # prometheus is scraped by the local monitoring overlay (docker-compose.monitoring.yml)
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
   endpoint:
     health:
       probes:
