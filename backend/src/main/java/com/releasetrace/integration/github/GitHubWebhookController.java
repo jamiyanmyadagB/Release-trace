@@ -1,5 +1,6 @@
 package com.releasetrace.integration.github;
 
+import java.io.IOException;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -19,11 +20,14 @@ public class GitHubWebhookController {
 
     private final GitHubSignatureVerifier signatureVerifier;
     private final WebhookIngestionService ingestionService;
+    private final WebhookReleaseAutomation releaseAutomation;
 
     public GitHubWebhookController(GitHubSignatureVerifier signatureVerifier,
-                                   WebhookIngestionService ingestionService) {
+                                   WebhookIngestionService ingestionService,
+                                   WebhookReleaseAutomation releaseAutomation) {
         this.signatureVerifier = signatureVerifier;
         this.ingestionService = ingestionService;
+        this.releaseAutomation = releaseAutomation;
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -39,7 +43,14 @@ public class GitHubWebhookController {
         if (!signatureVerifier.isValid(rawPayload, signature)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        ingestionService.accept(deliveryId, eventType, rawPayload);
+        boolean accepted = ingestionService.accept(deliveryId, eventType, rawPayload);
+        if (accepted) {
+            try {
+                releaseAutomation.handle(eventType, rawPayload);
+            } catch (IOException exception) {
+                return ResponseEntity.badRequest().build();
+            }
+        }
         return ResponseEntity.accepted().build();
     }
 
