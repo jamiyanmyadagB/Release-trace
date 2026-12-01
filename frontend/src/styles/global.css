@@ -277,3 +277,22 @@ a { color: inherit; }
   .public-card { padding: 16px; }
   .public-footer { font-size: 7px; }
 }
+/* Search modal */
+.search-overlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: start center; padding-top: 12vh; background: rgba(20,33,61,.35); backdrop-filter: blur(4px); }
+.search-dialog { width: min(560px,92vw); padding: 14px; border-radius: 20px; }
+.search-input { width: 100%; min-height: 42px; padding: 10px 12px; border: 1px solid var(--glass-border); border-radius: 10px; background: var(--beige-50); color: var(--text-primary); font-size: 13px; }
+.search-results { max-height: 320px; overflow: auto; margin-top: 10px; display: grid; gap: 4px; }
+.search-result { display: grid; gap: 2px; padding: 10px 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; cursor: pointer; color: var(--text-primary); }
+.search-result:hover { background: rgba(123,63,196,.08); }
+.search-result small { color: var(--text-muted); font-size: 9px; }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 200; padding: 10px 16px; border-radius: 12px; background: #14213D; color: #F2E8D5; font-size: 11px; box-shadow: var(--glass-shadow); animation: rise-in var(--motion-base) var(--motion-ease) both; }
+
+/* Tabs */
+.tab-row { display: flex; gap: 6px; margin: 12px 0; }
+.tab { padding: 6px 12px; border: 1px solid var(--glass-border); border-radius: 99px; background: var(--beige-50); color: var(--text-secondary); cursor: pointer; font-size: 10px; font-weight: 600; }
+.tab.active { background: linear-gradient(135deg, var(--orchid), var(--orchid-light)); color: var(--beige-100); border-color: transparent; }
+/* Journey */
+.journey { display: flex; align-items: center; gap: 8px; margin: 16px 0; }
+.journey-step { padding: 6px 12px; border-radius: 99px; background: var(--beige-50); color: var(--text-muted); font-size: 10px; font-weight: 600; border: 1px solid var(--glass-border); }
+.journey-step.active { background: rgba(123,63,196,.12); color: var(--orchid); border-color: var(--orchid); }
+.journey-connector { flex: 1; height: 2px; background: linear-gradient(90deg, var(--orchid), var(--rose)); opacity: .4; }
