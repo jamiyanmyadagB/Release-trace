@@ -1,5 +1,6 @@
 package com.releasetrace.release;
 
+import com.releasetrace.audit.AuditService;
 import com.releasetrace.release.ReleaseDtos.CreateReleaseRequest;
 import com.releasetrace.release.ReleaseDtos.ReleaseResponse;
 import java.time.Instant;
@@ -13,10 +14,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReleaseService {
     private final ReleaseRepository releaseRepository;
     private final ReleaseIdGenerator releaseIdGenerator;
+    private final AuditService auditService;
 
-    public ReleaseService(ReleaseRepository releaseRepository, ReleaseIdGenerator releaseIdGenerator) {
+    public ReleaseService(ReleaseRepository releaseRepository, ReleaseIdGenerator releaseIdGenerator,
+                          AuditService auditService) {
         this.releaseRepository = releaseRepository;
         this.releaseIdGenerator = releaseIdGenerator;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -32,6 +36,10 @@ public class ReleaseService {
                 .findByOrganization_IdAndProviderAndRepositoryNameAndCommitShaAndPipelineId(
                         organizationId, provider, repository, commitSha, pipelineId)
                 .orElseThrow(() -> new IllegalStateException("Release insert was not persisted"));
+        if (inserted == 1) {
+            auditService.record(organizationId, null, "RELEASE_CREATED", "RELEASE",
+                    release.getReleaseId(), provider + " · " + repository);
+        }
         return new CreateResult(ReleaseResponse.from(release), inserted == 1);
     }
 
