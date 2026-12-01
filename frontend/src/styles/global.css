@@ -20,12 +20,14 @@ body::after {
   position: fixed; z-index: -2; inset: 0; content: ''; pointer-events: none;
   background: linear-gradient(135deg, rgba(255,255,255,.20), transparent 55%);
 }
-.orb { position: fixed; border-radius: 50%; filter: blur(90px); opacity: .55; pointer-events: none; z-index: -1;
+.ambient { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.orb { position: absolute; border-radius: 50%; filter: blur(80px); opacity: .72; pointer-events: none;
   animation: drift 24s ease-in-out infinite;
   will-change: transform, opacity;
 }
-.orb.rose { background: var(--rose); width: 460px; height: 460px; top: -80px; right: -100px; }
-.orb.orchid { background: var(--orchid); width: 520px; height: 520px; bottom: -140px; left: -120px; animation-delay: -12s; }
+.orb.rose { background: radial-gradient(circle, #E88DB5 0%, rgba(232,141,181,.45) 55%, transparent 72%); width: 620px; height: 620px; top: -160px; right: -140px; }
+.orb.orchid { background: radial-gradient(circle, #7B3FC4 0%, rgba(176,91,208,.5) 55%, transparent 72%); width: 680px; height: 680px; bottom: -220px; left: -180px; animation-delay: -12s; }
+.orb.warm { background: radial-gradient(circle, #F6EEDD 0%, rgba(246,238,221,.6) 60%, transparent 75%); width: 520px; height: 520px; top: 30%; left: 35%; opacity: .5; animation-delay: -6s; }
 @keyframes drift {
   0% { transform: translate(0,0) scale(1); }
   50% { transform: translate(40px,-30px) scale(1.08); }
@@ -40,9 +42,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 a { color: inherit; }
 .glass {
-  border: 1px solid var(--glass-card-border); background: var(--glass-bg);
-  box-shadow: var(--glass-inset), var(--glass-shadow); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  background: rgba(255, 255, 255, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 0 1px rgba(20, 33, 61, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 12px 32px rgba(20, 33, 61, 0.08);
+  backdrop-filter: blur(20px) saturate(155%); -webkit-backdrop-filter: blur(20px) saturate(155%);
   border-radius: 20px;
+}
+[data-theme="dark"] .glass {
+  background: rgba(31, 47, 87, 0.5);
+  border: 1px solid rgba(242, 232, 213, 0.16);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(242, 232, 213, 0.10), 0 12px 32px rgba(0, 0, 0, 0.3);
 }
 .kicker { display: block; color: var(--text-muted); font-size: 9px; font-weight: 600; letter-spacing: .17em; text-transform: uppercase; }
 .muted { color: var(--text-muted); font-size: 10px; line-height: 1.6; }
@@ -56,7 +65,7 @@ a { color: inherit; }
 .brand small { margin-top: 3px; color: var(--text-muted); font-size: 9px; }
 
 /* Sidebar navy */
-.workspace-shell { display: grid; min-height: 100vh; grid-template-columns: 242px minmax(0,1fr); }
+.workspace-shell { position: relative; display: grid; min-height: 100vh; grid-template-columns: 242px minmax(0,1fr); }
 .sidebar {
   position: sticky; top: 0; display: flex; height: 100vh; min-height: 600px; flex-direction: column;
   padding: 24px 15px 18px; border-right: 1px solid rgba(255,255,255,.08);
@@ -83,7 +92,7 @@ a { color: inherit; }
 .sidebar-bottom > small { padding: 11px 8px 0; border-top: 1px solid rgba(255,255,255,.08); color: var(--text-muted); font-size: 8px; letter-spacing: .13em; }
 .secure-label { display: flex; align-items: center; gap: 8px; padding: 0 10px 8px; color: var(--navy-200); font-size: 9px; }
 .secure-label i, .bar-user > i, .source-note > span { width: 7px; height: 7px; border-radius: 50%; background: var(--status-complete); box-shadow: 0 0 0 3px rgba(47,107,79,.15); }
-.main-area { display: flex; min-width: 0; min-height: 100vh; flex-direction: column; }
+.main-area { position: relative; z-index: 1; display: flex; min-width: 0; min-height: 100vh; flex-direction: column; background: transparent; }
 .workspace-bar { display: flex; height: 68px; flex: 0 0 68px; align-items: center; justify-content: space-between; padding: 0 clamp(22px,4vw,58px); border-bottom: 0; background: transparent; }
 .crumb { display: flex; align-items: center; gap: 10px; color: var(--text-muted); font-size: 10px; }
 .crumb b { color: var(--text-primary); font-weight: 500; }
