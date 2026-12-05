@@ -69,5 +69,6 @@ public class AppUser {
     public Role getRole() { return role; }
     public StakeholderType getStakeholderType() { return stakeholderType; }
     public boolean isNotificationsEnabled() { return notificationsEnabled; }
+    public void setNotificationsEnabled(boolean notificationsEnabled) { this.notificationsEnabled = notificationsEnabled; }
     public Instant getCreatedAt() { return createdAt; }
 }
