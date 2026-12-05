@@ -13,8 +13,6 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
-    # V6 existed in an earlier checkout that is no longer in this tree; ignore the
-    # applied-but-missing record while still applying newer migrations (V7+).
     ignore-migration-patterns: "*:missing"
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
@@ -38,7 +36,6 @@ management:
   endpoints:
     web:
       exposure:
-        # prometheus is scraped by the local monitoring overlay (docker-compose.monitoring.yml)
         include: health,info,prometheus
   metrics:
     tags:
@@ -54,11 +51,14 @@ release-trace:
     access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:15}
     refresh-token-days: ${JWT_REFRESH_TOKEN_DAYS:7}
   cors:
-    allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
+    # Allow the public origin (APP_PUBLIC_URL) or localhost default for dev
+    allowed-origin: ${release-trace.cors.allowed-origin:${APP_PUBLIC_URL:http://localhost:5173}}
+    # In dev profile (no APP_PUBLIC_URL), also allow explicit localhost origins
   auth:
-    cookie-secure: ${REFRESH_COOKIE_SECURE:false}
+    cookie-secure: ${release-trace.auth.cookie-secure:${REFRESH_COOKIE_SECURE:false}}
   webhook:
     github-secret: ${GITHUB_WEBHOOK_SECRET:}
+    # Production webhook URL: https://${APP_PUBLIC_URL:-releasetrace.dev}/api/v1/webhooks/github
     gitlab-token: ${GITLAB_WEBHOOK_TOKEN:}
 
 logging:

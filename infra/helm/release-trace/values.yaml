@@ -78,6 +78,8 @@ api:
     SMTPS_PORT: "2525"
     GITHUB_WEBHOOK_SECRET: "replace-with-local-secret"
     GITLAB_WEBHOOK_TOKEN: "replace-with-local-token"
+    # Webhook URL shown in Settings (derived from APP_PUBLIC_URL)
+    # github-webhook-url: https://${APP_PUBLIC_URL:-releasetrace.dev}/api/v1/webhooks/github
 
 # === Frontend Configuration ===
 frontend:
@@ -87,7 +89,7 @@ frontend:
     type: ClusterIP
   env:
     VITE_API_BASE_URL: "http://localhost:8081"
-    FRONTEND_ORIGIN: "http://localhost:5173"
+    FRONTEND_ORIGIN: "${APP_PUBLIC_URL:-https://releasetrace.dev}"
 
 # === Resource Controls ===
 resources: {}
