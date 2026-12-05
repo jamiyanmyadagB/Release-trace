@@ -21,7 +21,7 @@ frontend/.vite/
 Thumbs.db
 
 # Local workspace artifacts
-/release-trace-dev.zip
+*.zip
 
 # AI agent/tool folders (keep off Git)
 .freebuff/
@@ -33,8 +33,6 @@ Thumbs.db
 /.windsurf/
 /.claude/
 
-# Personal/internal markdown documentation (project-specific hand-off)
-docs
 # Playwright artifacts
 infra/terraform/.terraform/
 infra/terraform/*.tfstate
