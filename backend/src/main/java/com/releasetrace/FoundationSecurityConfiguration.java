@@ -54,9 +54,12 @@ public class FoundationSecurityConfiguration {
     CorsConfigurationSource corsConfigurationSource(
             @Value("${release-trace.cors.allowed-origin:http://localhost:5173}") String allowedOrigin) {
         CorsConfiguration cors = new CorsConfiguration();
-        // Allow the configured origin (APP_PUBLIC_URL or localhost default)
-        cors.setAllowedOrigins(List.of(allowedOrigin))
-            .addAllAllowedOrigins(List.of("http://127.0.0.1:5173", "http://localhost:5173"));
+        // Allow the configured origin (APP_PUBLIC_URL or localhost default) + localhost dev origins
+        java.util.List<String> origins = new java.util.ArrayList<>();
+        origins.add(allowedOrigin);
+        origins.add("http://127.0.0.1:5173");
+        origins.add("http://localhost:5173");
+        cors.setAllowedOrigins(origins);
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
         cors.setAllowCredentials(true);
