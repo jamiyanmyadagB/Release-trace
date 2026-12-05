@@ -45,7 +45,7 @@ public class FeedbackService {
 
     public FeedbackService(JdbcTemplate jdbcTemplate, MailNotificationService mail,
                            AuditService auditService,
-                           @Value("${release-trace.feedback.base-url:http://localhost:5173}") String baseUrl) {
+                           @Value("${APP_PUBLIC_URL:http://localhost:5173}") String baseUrl) {
         this.jdbcTemplate = jdbcTemplate;
         this.mail = mail;
         this.auditService = auditService;
