@@ -25,6 +25,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import java.util.List;
+import java.util.Arrays;
 
 @Configuration
 @EnableWebSecurity
@@ -50,9 +52,11 @@ public class FoundationSecurityConfiguration {
 
     @Bean
     CorsConfigurationSource corsConfigurationSource(
-            @Value("${release-trace.cors.allowed-origin:http://localhost:5173}") String frontendOrigin) {
+            @Value("${release-trace.cors.allowed-origin:http://localhost:5173}") String allowedOrigin) {
         CorsConfiguration cors = new CorsConfiguration();
-        cors.setAllowedOrigins(List.of(frontendOrigin));
+        // Allow the configured origin (APP_PUBLIC_URL or localhost default)
+        cors.setAllowedOrigins(List.of(allowedOrigin))
+            .addAllAllowedOrigins(List.of("http://127.0.0.1:5173", "http://localhost:5173"));
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
         cors.setAllowCredentials(true);
