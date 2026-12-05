@@ -1,25 +1,21 @@
-# Secret scanning for Release-Trace.
-#
-# Extends the gitleaks default ruleset. The allowlist only covers values that are
-# provably not credentials: the example env file and the fixed fixtures used by
-# the backend test suite (a dev-only JWT key and "local-test-*" webhook values).
-# Real secrets belong in the ignored .env file or the deployment environment.
+# Gitleaks configuration for Release-Trace.
+# Extends the upstream rule set (so every default detector stays active) and only
+# allowlists the documented, non-secret placeholders that ship in this repository.
+
+title = "Release-Trace gitleaks configuration"
 
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Documented non-secret placeholders and test fixtures"
-paths = [
-  '''(^|/)\.env\.example$''',
-  '''(^|/)frontend/nginx\.conf$'''
-]
+description = "Sample environment values and documented local-development defaults"
+paths = ['''^\.env\.example$''']
 regexes = [
-  # Test fixture: base64 of "dev-only-change-me-for-real-use-credential-2026"
-  '''ZGV2LW9ubHktY2hhbmdlLW1lLWZvci1yZWFsLXVzZS1jcmVkZW50aWFsLTIwMjY=''',
-  # Local Compose fallback signing key, documented in docker-compose.full.yml
-  '''bG9jYWwtY29tcG9zZS1vbmx5LXNpZ25pbmcta2V5LTIwMjY=''',
-  # Test fixtures for webhook verification
-  '''local-test-webhook-secret''',
-  '''local-test-gitlab-token'''
+  # `docker-compose.yml` fallbacks such as `${POSTGRES_PASSWORD:-devpassword}`.
+  '''\$\{[A-Z0-9_]+:-devpassword\}''',
+  # Base64 of "dev-only-change-me-for-real-use-credential-2026", used by the
+  # environment template and the backend tests. Never valid outside a laptop.
+  '''ZGV2LW9ubHktY2hhbmdlLW1lLWZvci1yZWFsLXVzZS1jcmVkZW50aWFsLTIwMjY''',
+  # Base64 of "local-compose-only-signing-key-2026", the Helm value default.
+  '''bG9jYWwtY29tcG9zZS1vbmx5LXNpZ25pbmcta2V5LTIwMjY''',
 ]
