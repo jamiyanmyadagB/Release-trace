@@ -22,7 +22,7 @@ Thumbs.db
 
 # Local workspace artifacts
 /.manus/
-/release-trace-dev.zip
+*.zip
 
 # AI agent/tool folders (keep off Git)
 .freebuff/
@@ -35,8 +35,6 @@ Thumbs.db
 /.claude/
 /.manus/
 
-# Personal/internal markdown documentation (project-specific hand-off)
-docs
 # Playwright artifacts
 infra/terraform/.terraform/
 infra/terraform/*.tfstate
