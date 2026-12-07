@@ -2,15 +2,33 @@
 
 Release-Trace is a development project for collecting verifiable evidence about software releases and presenting it to technical and non-technical stakeholders. Evidence must come from real integrations; missing information is reported as unavailable, never inferred as successful.
 
-## Quickstart (Windows + VS Code)
+## Quickstart
 
-1. Install **Java 21**, **Node.js 20+**, Maven 3.9+, and Docker Desktop; start Docker Desktop and open this folder in VS Code.
-2. In PowerShell, run `Copy-Item .env.example .env`. If Jenkins owns port 8080, set `SERVER_PORT=8081` in `.env`; then run `./scripts/setup-check.ps1`.
-3. Start local dependencies with `./scripts/start-dev.ps1` (PostgreSQL, RabbitMQ, and RustFS only).
-4. In one terminal, start the API with `mvn -Dstart-class=com.releasetrace.ReleaseTraceApplication -f backend/pom.xml spring-boot:run`; in a second, start the worker with `mvn -Dstart-class=com.releasetrace.worker.WorkerApplication -f backend/pom.xml spring-boot:run`.
-5. In another terminal, run `cd frontend; npm.cmd ci; npm.cmd run dev`. Open <http://localhost:5173>; check API health and Swagger UI at `http://localhost:<SERVER_PORT>/actuator/health` and `http://localhost:<SERVER_PORT>/swagger-ui.html` (default port: 8080). Vite's `/api` and `/actuator` proxies follow `SERVER_PORT` from the root `.env`. Stop app terminals with Ctrl+C, then run `./scripts/stop-dev.ps1` to stop dependencies.
+1. Install **Java 21**, **Node.js 20+**, Maven 3.9+, and Docker Desktop. Start Docker Desktop.
+2. Copy the environment template: `cp .env.example .env` (PowerShell: `Copy-Item .env.example .env`). The default `SERVER_PORT` is `8081` (Jenkins commonly owns 8080).
+3. Start local dependencies:
+   ```bash
+   docker compose -f docker-compose.yml -f services/docker-compose.monitoring.yml up -d
+   docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit:latest
+   ```
+   This brings up PostgreSQL 16 (5432), RabbitMQ 3.13 (5672/15672), RustFS (9000/9001), Prometheus (9090), Grafana (3000), and postgres-exporter (9187).
+4. Start the API (in a new terminal):
+   ```bash
+   cd backend
+   mvn -B spring-boot:run
+   ```
+   Wait for `Started ReleaseTraceApplication`. Health: `http://localhost:8081/actuator/health`.
+5. Start the frontend (in another terminal):
+   ```bash
+   cd frontend
+   npm ci
+   npm run dev
+   ```
+   Open <http://localhost:5173>. Vite's `/api` and `/actuator` proxies follow `SERVER_PORT` from the root `.env`.
+6. Verify monitoring: Prometheus targets at <http://localhost:9090/targets> (all `up`), Grafana at <http://localhost:3000> (admin/admin).
+7. Stop: Ctrl+C in app terminals, then `docker compose -f docker-compose.yml -f services/docker-compose.monitoring.yml down` and `docker rm -f mailpit`.
 
-The VS Code task **Start ALL** launches dependencies and the API, worker, and frontend in separate terminals. For a PowerShell policy that blocks `npm.ps1`, use `npm.cmd` as shown above. Do not store real credentials in `.env.example` or commit `.env`.
+Do not store real credentials in `.env.example` or commit `.env`.
 
 ## Test a GitHub webhook locally
 
@@ -43,7 +61,9 @@ Webhook receipt alone is never evidence that a build or deployment passed. The w
 
 - `backend/` — Java 21 / Spring Boot modular monolith and worker entrypoint.
 - `frontend/` — React 18, Vite, TypeScript, and Tailwind UI.
-- `infrastructure/` — local dependency Compose entrypoint and infrastructure notes.
+- `infrastructure/` — secondary Compose entrypoint and infrastructure notes.
+- `services/` — monitoring overlay (`docker-compose.monitoring.yml`).
+- `infra/` — Terraform (`infra/terraform/`), Helm chart (`infra/helm/release-trace/`), Grafana provisioning (`infra/monitoring/grafana/`).
 - `docker-compose.yml` — PostgreSQL 16, RabbitMQ 3.13, and RustFS for local development.
 - `scripts/` — PowerShell and shell setup/start/stop helpers.
 - `.vscode/` — recommended extensions, tasks, settings, and Java debug launches.
@@ -52,11 +72,8 @@ Webhook receipt alone is never evidence that a build or deployment passed. The w
 ## Project documents
 
 - [Architecture](docs/ARCHITECTURE.md)
-- [Your setup checklist](docs/YOUR_TURN.md)
 - [Five-minute demo](docs/DEMO.md)
-- [Project coverage map](docs/SYLLABUS_MAPPING.md) (provisional; no official course syllabus was supplied)
-- [D6 risk register](docs/D6_RISK_REGISTER.md)
-- [D6 final report](docs/FINAL_REPORT.md)
+- [Domain model](docs/DOMAIN.md)
 
 ## Troubleshooting
 
@@ -68,4 +85,4 @@ Webhook receipt alone is never evidence that a build or deployment passed. The w
 
 ## Current implementation status
 
-The D0–D6 work is locally committed on `feature/frontend-ui-redesign`; nothing has been pushed. The frontend is a working glass UI with a responsive sidebar, Ctrl+K search, dark/light themes, release detail tabs, and live feedback, email-activity, and audit screens. Maven runs 40 tests (14 Testcontainers tests skipped when Docker is unavailable); Playwright runs 4 end-to-end checks at 375/768/1280 in both themes. Terraform `validate`/`plan` and Helm `template` pass. Signed GitHub pushes create a tenant-scoped release, feedback links are single-use, and audit events are recorded; email delivery was verified against a local Mailpit sandbox. The worker entrypoint still needs more Windows paging file than this machine has, so webhook normalization runs synchronously in the API. Real Gmail delivery needs your own SMTP credentials. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/YOUR_TURN.md`](docs/YOUR_TURN.md), and [`docs/DEMO.md`](docs/DEMO.md).
+The D0–D6 work is locally committed on `feature/frontend-ui-redesign`; nothing has been pushed. The frontend is a working glass UI with a responsive sidebar, Ctrl+K search, dark/light themes, release detail tabs, and live feedback, email-activity, and audit screens. Maven runs 39 tests (13 Testcontainers tests skipped when Docker is unavailable); Playwright runs 4 end-to-end checks. Terraform `validate`/`plan` pass. Signed GitHub pushes create a tenant-scoped release, feedback links are single-use, and audit events are recorded; email delivery was verified against a local Mailpit sandbox. Terraform `validate`/`plan` and Helm `template` pass. Signed GitHub pushes create a tenant-scoped release, feedback links are single-use, and audit events are recorded; email delivery was verified against a local Mailpit sandbox. The worker entrypoint still needs more Windows paging file than this machine has, so webhook normalization runs synchronously in the API. Real Gmail delivery needs your own SMTP credentials. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/YOUR_TURN.md`](docs/YOUR_TURN.md), and [`docs/DEMO.md`](docs/DEMO.md).

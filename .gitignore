@@ -5,7 +5,7 @@
 
 # Java / Maven
 backend/target/
-*.class*
+*.class
 *.log
 
 # Node / Vite
@@ -22,23 +22,31 @@ Thumbs.db
 
 # Local workspace artifacts
 *.zip
+/release-trace-dev.zip
+/releasetrace-backup.bundle
 
-# AI agent/tool folders (keep off Git)
-.freebuff/
-.logs/
+# Agent/tool directories (keep off Git)
 /.ai/
 /.agent/
 /.agents/
 /.cursor/
 /.windsurf/
 /.claude/
+/.logs/
+
+# Local helper scripts (Windows-only, keep local)
+scripts/setup-check.ps1
+scripts/start-dev.ps1
+scripts/stop-dev.ps1
 
 # Playwright artifacts
+frontend/playwright-screenshots/
+frontend/test-results/
+frontend/playwright-report/
+
+# Terraform local state
 infra/terraform/.terraform/
 infra/terraform/*.tfstate
 infra/terraform/*.tfstate.*
 infra/terraform/crash.log
-
-frontend/playwright-screenshots/
-frontend/test-results/
-frontend/playwright-report/
+infra/terraform/.terraform.lock.hcl

@@ -68,6 +68,7 @@ public class AppUser {
     public String getPasswordHash() { return passwordHash; }
     public Role getRole() { return role; }
     public StakeholderType getStakeholderType() { return stakeholderType; }
+    public void setNotificationsEnabled(boolean notificationsEnabled) { this.notificationsEnabled = notificationsEnabled; }
     public boolean isNotificationsEnabled() { return notificationsEnabled; }
     public Instant getCreatedAt() { return createdAt; }
 }
