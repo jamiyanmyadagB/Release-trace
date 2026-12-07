@@ -47,3 +47,4 @@ infra/terraform/*.tfstate
 infra/terraform/*.tfstate.*
 infra/terraform/crash.log
 infra/terraform/.terraform.lock.hcl
+MORNING_READY_GUIDE.md
