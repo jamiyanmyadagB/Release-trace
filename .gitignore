@@ -26,12 +26,9 @@ Thumbs.db
 /releasetrace-backup.bundle
 
 # Agent/tool directories (keep off Git)
-/.ai/
 /.agent/
 /.agents/
-/.cursor/
 /.windsurf/
-/.claude/
 /.logs/
 
 # Local helper scripts (Windows-only, keep local)
