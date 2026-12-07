@@ -50,9 +50,8 @@ public class UserService {
 
     @Transactional
     public UserSummary create(UUID organizationId, CreateUserRequest request) {
-        if (users.existsByEmailIgnoreCase(request.email())) {
-            throw new DuplicateEmailException();
-        }
+        // Allow shared email addresses for demo/stakeholder workspaces (e.g. all
+        // stakeholders receiving notifications at a single inbox).
         Organization organization = organizations.findById(organizationId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Organization not found"));
         AppUser user = users.save(new AppUser(organization, request.fullName(), request.email(),

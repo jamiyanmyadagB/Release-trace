@@ -33,7 +33,7 @@ You must add the following DNS records at your domain registrar/host:
 
 | Record Type | Host | Value | TODO |
 |-------------|------|-------|------|
-| **CNAME** | `@` or `www` | `<your-hosting-provider-url>` | *_Your current Freebuff URL__ |
+| **CNAME** | `@` or `www` | `<your-hosting-provider-url>` | *_Your current hosting URL__ |
 | **A/AAAA** | — | — | *_Not needed with CNAME_* |
 
 **Note:** The values above are TODOs - you must replace them with your actual domain/hosting provider settings.
